@@ -142,6 +142,12 @@ The score is an evidence-coverage metric, not a prediction of candidate success.
 - PostgreSQL TLS keeps certificate and hostname verification enabled.
 - Failed upload-to-analysis workflows use owner- and workflow-token-scoped cleanup.
 
+## Future Skills Intelligence
+
+The authenticated `/dashboard/forecast` page reads the repository's precomputed historical skill-demand reports through `/api/future-skills`. It displays observed monthly demand only when present, discloses date coverage and missing periods, and compares the latest saved resume with the existing deterministic skill taxonomy. Resume mentions are not proficiency verification; development priorities appear only for exact missing/partial requirements from that user's latest saved analysis.
+
+No forecast is currently emitted. The checked-in readiness report has insufficient reliable date coverage, no validated forecast-support status, and no supported horizons; no trained model/provider is registered. `FUTURE_SKILLS_MODEL_ENABLED` defaults to `false`. Enabling the flag alone does not bypass readiness, forecast evaluation, horizon validation, or provider availability. The web request path reads precomputed files and owner-scoped PostgreSQL records; it does not invoke Python, run training, or launch model commands. See the Future Skills page's coverage/methodology notes for the current data boundary.
+
 ## Local development
 
 ### Requirements

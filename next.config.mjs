@@ -4,6 +4,12 @@ const nextConfig = {
     unoptimized: true,
   },
   serverExternalPackages: ['pdfjs-dist', 'mammoth'],
+  outputFileTracingIncludes: {
+    '/api/future-skills': ['./ml/skill-intelligence/data/job-postings/reports/forecasting/*.csv', './ml/skill-intelligence/data/job-postings/reports/forecasting/*.json'],
+    '/api/forecast/overview': ['./ml/skill-intelligence/data/job-postings/reports/forecasting/forecast_readiness.json'],
+    '/api/forecast/personalized': ['./ml/skill-intelligence/data/job-postings/reports/forecasting/forecast_readiness.json'],
+    '/api/forecast/generate': ['./ml/skill-intelligence/data/job-postings/reports/forecasting/forecast_readiness.json'],
+  },
   async headers() {
     return [
       {

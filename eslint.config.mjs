@@ -10,5 +10,7 @@ export default defineConfig([
     'next-env.d.ts',
     '.venv/**',
     '**/__pycache__/**',
+    'copyright_submission/**',
+    'submission/**',
   ]),
 ])

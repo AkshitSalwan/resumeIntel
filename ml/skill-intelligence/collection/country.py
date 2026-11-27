@@ -74,5 +74,17 @@ def resolve_country(location: str | None) -> CountryResolution:
             candidates.add((country, "iso_country_code", "medium"))
     if len({candidate[0] for candidate in candidates}) != 1:
         return CountryResolution(None, "ambiguous" if candidates else None, None)
-    country, method, confidence = next(iter(candidates))
+    # Prefer explicit country names, then curated aliases, then ISO codes.
+    # Multiple evidence forms can identify the same country (for example,
+    # "US" is both a curated alias and an ISO code); set iteration order must
+    # not decide which method is reported.
+    method_priority = {
+        "exact_country_name": 0,
+        "curated_alias": 1,
+        "iso_country_code": 2,
+    }
+    country, method, confidence = min(
+        candidates,
+        key=lambda candidate: method_priority[candidate[1]],
+    )
     return CountryResolution(country, method, confidence)

@@ -1,78 +1,213 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { Activity, ArrowRight, BarChart3, BriefcaseBusiness, CheckCircle2, ChevronDown, Clock3, Globe2, Layers3, RefreshCw, Search, ShieldCheck, Sparkles, Target, TrendingUp } from 'lucide-react'
-import { FORECAST_HORIZONS, type ForecastHorizon } from '@/lib/forecast/types'
+import { useMemo, useState } from 'react'
+import useSWR from 'swr'
+import Link from 'next/link'
+import { AlertCircle, ArrowLeft, BarChart3, BookOpen, Database, RefreshCw, ShieldCheck, TrendingUp } from 'lucide-react'
+import type { FutureSkillsArtifacts, MonthlyDemandObservation, SkillSignal } from '@/lib/future-skills/data'
+import { getDisplayClassification } from '@/lib/future-skills/classification'
+import type { PersonalizationSkill } from '@/lib/future-skills/personalization'
+import type { ForecastGenerationResult } from '@/lib/forecast/provider'
+import { getFutureSkillsPageState } from '@/lib/future-skills/view-state'
 
-const unavailableMessage = 'Forecast data will appear here when the forecasting engine is connected.'
-
-function UnavailableState({ compact = false }: { compact?: boolean }) {
-  return <div className={`forecast-empty ${compact ? 'compact' : ''}`}><Clock3 size={compact ? 17 : 22} /><div><strong>Forecasting engine unavailable</strong><p>{unavailableMessage}</p></div></div>
+type FutureSkillsResponse = FutureSkillsArtifacts & {
+  resumeProfile:
+    | { status: 'ready'; filename: string; uploadedAt: string; latestAnalysisAt: string | null; skills: PersonalizationSkill[] }
+    | { status: 'no_resume'; skills: PersonalizationSkill[] }
+  methodology: { historical: string; classification: string; resumeMatching: string }
 }
 
-function Selector({ label, value, onChange, icon: Icon, options }: { label: string; value: string; onChange: (value: string) => void; icon: typeof BriefcaseBusiness; options: string[] }) {
-  return <label className="forecast-selector"><span>{label}</span><div><Icon size={15} /><select value={value} onChange={(event) => onChange(event.target.value)}><option value="">All {label.toLowerCase()}s</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select><ChevronDown size={14} /></div></label>
+const fetchFutureSkills = async (url: string): Promise<FutureSkillsResponse> => {
+  const response = await fetch(url, { cache: 'no-store' })
+  const body = await response.json() as FutureSkillsResponse | { error?: string }
+  if (!response.ok) throw new Error('error' in body && body.error ? body.error : 'Future Skills data could not be loaded.')
+  return body as FutureSkillsResponse
+}
+
+function formatPercent(value: number) {
+  return `${(value * 100).toLocaleString(undefined, { maximumFractionDigits: 1 })}%`
+}
+
+function classificationLabel(value: SkillSignal['classification']) {
+  return value.replaceAll('-', ' ')
+}
+
+function CoverageBar({ label, value, total }: { label: string; value: number; total: number }) {
+  const percent = total > 0 ? Math.round((value / total) * 100) : 0
+  return <div className="future-coverage-row">
+    <div><span>{label}</span><strong>{value.toLocaleString()} / {total.toLocaleString()} ({percent}%)</strong></div>
+    <div className="future-coverage-track" role="img" aria-label={`${label}: ${value} of ${total}, ${percent} percent`}><span style={{ width: `${percent}%` }} /></div>
+  </div>
+}
+
+function DemandChart({ observations }: { observations: MonthlyDemandObservation[] }) {
+  if (observations.length === 0) {
+    return <div className="future-empty">No dated monthly observations are available for this skill.</div>
+  }
+  const width = 720
+  const height = 250
+  const left = 54
+  const right = 18
+  const top = 20
+  const bottom = 42
+  const dates = observations.map((row) => Date.parse(row.period))
+  const minDate = Math.min(...dates)
+  const maxDate = Math.max(...dates)
+  const span = Math.max(1, maxDate - minDate)
+  const xFor = (date: number) => left + ((date - minDate) / span) * (width - left - right)
+  const maxShare = Math.max(...observations.map((row) => row.demandShare), 0.05)
+  const scaleMaximum = Math.min(1, Math.max(0.05, Math.ceil(maxShare * 20) / 20))
+  const yFor = (share: number) => height - bottom - (share / scaleMaximum) * (height - top - bottom)
+  const segments: string[] = []
+  let currentSegment: string[] = []
+  observations.forEach((row, index) => {
+    const x = xFor(dates[index])
+    const y = yFor(row.demandShare)
+    if (index > 0) {
+      const previous = new Date(dates[index - 1])
+      const current = new Date(dates[index])
+      const adjacentMonth = current.getUTCFullYear() * 12 + current.getUTCMonth() - previous.getUTCFullYear() * 12 - previous.getUTCMonth() === 1
+      if (!adjacentMonth) {
+        if (currentSegment.length > 1) segments.push(currentSegment.join(' '))
+        currentSegment = []
+      }
+    }
+    currentSegment.push(`${index === 0 || currentSegment.length === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`)
+  })
+  if (currentSegment.length > 1) segments.push(currentSegment.join(' '))
+  const ticks = [0, scaleMaximum / 2, scaleMaximum]
+  const firstPeriod = observations[0].period.slice(0, 7)
+  const lastPeriod = observations.at(-1)?.period.slice(0, 7) ?? firstPeriod
+
+  const supportedSample = observations.reduce((total, row) => total + row.eligiblePostings, 0)
+  return <div className="future-chart-wrap">
+    <svg className="future-demand-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Historical monthly demand share from observed posting data; missing periods are not interpolated">
+      {ticks.map((value) => <g key={value}><line x1={left} x2={width - right} y1={yFor(value)} y2={yFor(value)} className="future-chart-grid" /><text x={left - 8} y={yFor(value) + 4} textAnchor="end" className="future-chart-label">{formatPercent(value)}</text></g>)}
+      {segments.map((segment, index) => <path key={index} d={segment} className="future-chart-line" />)}
+      {observations.map((row, index) => <circle key={`${row.period}-${index}`} cx={xFor(dates[index])} cy={yFor(row.demandShare)} r="4" className="future-chart-point"><title>{row.period.slice(0, 7)}: {formatPercent(row.demandShare)} ({row.postingsRequiringSkill}/{row.eligiblePostings} dated postings)</title></circle>)}
+      <text x={left} y={height - 12} className="future-chart-label">{firstPeriod}</text>
+      <text x={(left + width - right) / 2} y={height - 12} textAnchor="middle" className="future-chart-label">{observations[Math.floor((observations.length - 1) / 2)]?.period.slice(0, 7)}</text>
+      <text x={width - right} y={height - 12} textAnchor="end" className="future-chart-label">{lastPeriod}</text>
+    </svg>
+    <p className="future-chart-caption">Each point is one observed month; point labels show skill mentions / eligible dated postings. Lines stop across missing months. Vertical scale tops at {formatPercent(scaleMaximum)} to make small shares easier to read. {supportedSample.toLocaleString()} posting-month observations are shown; repeated postings may occur across months.</p>
+  </div>
 }
 
 export function FutureSkillForecast() {
-  const [horizon, setHorizon] = useState<ForecastHorizon>(3)
-  const [role, setRole] = useState('')
-  const [industry, setIndustry] = useState('')
-  const [region, setRegion] = useState('')
+  const { data, error, isLoading, mutate } = useSWR<FutureSkillsResponse>('/api/future-skills', fetchFutureSkills, { revalidateOnFocus: false })
+  const pageState = getFutureSkillsPageState({ loading: isLoading, error, data })
+  const [selectedSkillId, setSelectedSkillId] = useState('')
+  const [skillSearch, setSkillSearch] = useState('')
   const [search, setSearch] = useState('')
-  const [readiness, setReadiness] = useState<{ message: string; dated: number | null; total: number | null } | null>(null)
+  const [selectedHorizonMonths, setSelectedHorizonMonths] = useState(12)
+  const [generatedForecast, setGeneratedForecast] = useState<ForecastGenerationResult | null>(null)
+  const [forecastError, setForecastError] = useState('')
+  const [generating, setGenerating] = useState(false)
+  const activeSkillId = data?.skills.some((skill) => skill.skillId === selectedSkillId) ? selectedSkillId : data?.skills[0]?.skillId ?? ''
+  const supportedHorizons = data?.forecast.supportedHorizonsMonths ?? []
+  const activeHorizonMonths = supportedHorizons.includes(selectedHorizonMonths) ? selectedHorizonMonths : supportedHorizons[0] ?? 12
+  const selectedSkill = data?.skills.find((skill) => skill.skillId === activeSkillId) ?? null
+  const selectedClassification = selectedSkill ? getDisplayClassification(selectedSkill) : null
+  const chartData = useMemo(() => data?.monthlyDemand.filter((row) => row.skillId === activeSkillId).sort((a, b) => a.period.localeCompare(b.period)) ?? [], [data, activeSkillId])
+  const visibleSkills = useMemo(() => data?.skills.filter((skill) => skill.skillName.toLowerCase().includes(search.trim().toLowerCase())) ?? [], [data, search])
+  const emerging = data?.skills.filter((skill) => ['emerging', 'rapidly-growing'].includes(getDisplayClassification(skill))) ?? []
+  const explicitGaps = data?.resumeProfile.skills.filter((skill) => skill.developmentPriority !== null) ?? []
+  const mentionedSkills = data?.resumeProfile.skills.filter((skill) => skill.resumeSignal === 'mentioned') ?? []
 
-  useEffect(() => {
-    const controller = new AbortController()
-    void fetch(`/api/forecast/overview?horizon=${horizon}`, { signal: controller.signal })
-      .then(async (response) => {
-        const body = await response.json() as { message?: string; readiness?: { records_with_reliable_publication_dates?: number; total_records?: number } }
-        if (body.readiness) {
-          setReadiness({
-            message: body.message ?? unavailableMessage,
-            dated: body.readiness.records_with_reliable_publication_dates ?? null,
-            total: body.readiness.total_records ?? null,
-          })
-        }
+  async function requestForecast() {
+    if (!data || data.forecast.status !== 'available' || !activeSkillId || !supportedHorizons.includes(activeHorizonMonths)) return
+    setGenerating(true)
+    setForecastError('')
+    setGeneratedForecast(null)
+    try {
+      const response = await fetch('/api/forecast/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify({ skillId: activeSkillId, horizonYears: activeHorizonMonths / 12 }),
       })
-      .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === 'AbortError') return
-        setReadiness(null)
-      })
-    return () => controller.abort()
-  }, [horizon])
+      const result = await response.json() as { forecast?: ForecastGenerationResult; error?: string }
+      if (!response.ok || !result.forecast) throw new Error(result.error ?? 'Forecast generation is unavailable.')
+      setGeneratedForecast(result.forecast)
+    } catch (requestError) {
+      setForecastError(requestError instanceof Error ? requestError.message : 'Forecast generation is unavailable.')
+    } finally {
+      setGenerating(false)
+    }
+  }
 
-  return <div className="forecast-page">
-    <section className="forecast-hero">
-      <div><p className="eyebrow">FUTURE SKILL INTELLIGENCE</p><h1>Future Skill Intelligence</h1><p className="hero-sub">Understand how technical and professional skill demand may evolve across roles, industries, and markets.</p></div>
-      <button className="outline-button" type="button" disabled title="Available after forecasting engine integration"><RefreshCw size={15} /> Refresh forecast</button>
+  return <main className="future-page">
+    <header className="future-topbar"><Link className="future-back-link" href="/"><ArrowLeft size={16} /> Workspace</Link><span>ResumeIntel</span></header>
+    <section className="future-hero">
+      <div><p className="eyebrow">FUTURE SKILLS INTELLIGENCE</p><h1>Future Skills Intelligence</h1><p>Explore observed job-posting skill demand and compare supported skill mentions with your saved resume evidence.</p></div>
+      <button type="button" className="outline-button" onClick={() => void mutate()} disabled={isLoading}><RefreshCw size={15} /> Refresh data</button>
     </section>
 
-    <section className="forecast-controls" aria-label="Forecast filters">
-      <div className="horizon-control"><span>Forecast horizon</span><div className="horizon-options">{FORECAST_HORIZONS.map((value) => <button key={value} type="button" className={horizon === value ? 'selected' : ''} onClick={() => setHorizon(value)}>{value} year{value === 1 ? '' : 's'}</button>)}</div></div>
-      <Selector label="Job role" value={role} onChange={setRole} icon={BriefcaseBusiness} options={['Software Engineer', 'Data Engineer', 'Product Manager']} />
-      <Selector label="Industry" value={industry} onChange={setIndustry} icon={Layers3} options={['Technology', 'Financial services', 'Healthcare']} />
-      <Selector label="Geographic market" value={region} onChange={setRegion} icon={Globe2} options={['Global', 'North America', 'Europe', 'Asia Pacific']} />
-    </section>
+    {pageState === 'loading' && <section className="future-state" role="status"><div className="future-spinner" />Loading verified historical skill data…</section>}
+    {pageState === 'error' && <section className="future-state future-error" role="alert"><AlertCircle size={20} /><div><strong>Future Skills data is unavailable</strong><p>{error instanceof Error ? error.message : 'Future Skills data could not be loaded.'}</p><button className="text-button" onClick={() => void mutate()}>Try again</button></div></section>}
+    {pageState === 'empty' && <section className="future-state" role="status"><Database size={20} /><div><strong>No historical skills data is available yet.</strong><p>{data?.forecast.reason ?? 'No verified observation rows were found.'}</p></div></section>}
 
-    <div className="forecast-notice"><ShieldCheck size={16} /><span>{readiness ? `${readiness.message} ${readiness.dated ?? 'No'} of ${readiness.total ?? 'the'} postings have reliable publication dates.` : 'Forecasts will be evidence-backed and will clearly disclose confidence and limitations when data is available.'}</span></div>
+    {pageState === 'ready' && data && <>
+      <div className="future-notice"><ShieldCheck size={17} /><div><strong>Historical observations and forecasts are kept distinct</strong><p>{data.forecast.reason} No forecast values are fabricated or mixed into historical observations.</p></div></div>
 
-    <section className="forecast-metric-grid" aria-label="Forecast overview">
-      {[
-        ['Emerging skills', Sparkles, 'Skills gaining relevance', 'indigo'],
-        ['High-growth skills', TrendingUp, 'Strongest projected growth', 'violet'],
-        ['Industry adoption', Activity, 'Coverage across industries', 'amber'],
-        ['Forecast confidence', Target, 'Model confidence score', 'green'],
-      ].map(([label, Icon, description, tone]) => <div className="forecast-metric-card" key={label as string}><div className={`forecast-metric-icon ${tone as string}`}><Icon size={18} /></div><div><p>{label as string}</p><strong>—</strong><span>{description as string}</span></div></div>)}
-    </section>
+      <section className="future-section-heading"><div><h2>Data coverage</h2><p>Coverage is shown so you can judge how much the historical signal can support.</p></div></section>
+      <section className="future-stat-grid" aria-label="Dataset coverage">
+        <div><Database size={17} /><span>Full job descriptions</span><strong>{data.coverage.usableDescriptions.toLocaleString()}</strong></div>
+        <div><ShieldCheck size={17} /><span>Reliable publication dates</span><strong>{data.coverage.datedPostings.toLocaleString()} / {data.coverage.totalPostings.toLocaleString()}</strong></div>
+        <div><BarChart3 size={17} /><span>Observed skill-month rows</span><strong>{data.monthlyDemand.length.toLocaleString()}</strong></div>
+        <div><TrendingUp size={17} /><span>Months with observations</span><strong>{data.coverage.distinctMonths} <small>· {data.coverage.missingMonths} missing</small></strong></div>
+      </section>
+      <section className="future-coverage-panel" aria-label="Coverage proportions">
+        <CoverageBar label="Descriptions with reliable publication dates" value={data.coverage.datedPostings} total={data.coverage.totalPostings} />
+        <CoverageBar label="Months with observations in the reported date span" value={data.coverage.distinctMonths} total={data.coverage.distinctMonths + data.coverage.missingMonths} />
+        <p>Bars show coverage only. Missing publication dates are excluded from temporal comparisons; the report has {data.coverage.missingMonths} missing calendar months, and gaps are left visible in the chart.</p>
+      </section>
+      <p className="future-source-note">Date range: {data.coverage.startDate ?? 'unknown'} to {data.coverage.endDate ?? 'unknown'} · {data.coverage.companyCount} companies · {data.coverage.sourceCount} ATS source families · {data.coverage.skillCount} skills. Source-updated timestamps are excluded from time-based demand.</p>
 
-    <div className="forecast-two-column">
-      <section className="forecast-panel forecast-chart-panel"><div className="forecast-section-heading"><div><h2>Skill demand trajectory</h2><p>Historical demand and future projections for the selected scope.</p></div><BarChart3 size={18} /></div><UnavailableState /></section>
-      <section className="forecast-panel"><div className="forecast-section-heading"><div><h2>Your Future Skill Gap</h2><p>Connect your resume profile to future role requirements.</p></div><Target size={18} /></div><UnavailableState /></section>
-    </div>
+      <section className="future-panel future-forecast-status">
+        <div><span className={`future-status-pill ${data.forecast.status}`}>{data.forecast.status === 'available' ? 'READY' : data.forecast.status.replaceAll('_', ' ').toUpperCase()}</span><h2>Statistical and model forecasts</h2><p>{supportedHorizons.length ? `Validated horizons: ${supportedHorizons.map((months) => `${months / 12} year${months === 12 ? '' : 's'}`).join(', ')}.` : 'Supported prediction horizons: none.'} Forecast evaluation: {data.forecast.evaluation}.</p><p className="future-muted">Model feature flag: {data.forecast.modelFeatureEnabled ? 'enabled' : 'disabled'} · Inference provider available: {data.forecast.modelProviderAvailable ? 'yes' : 'no'} · Reliability score: not established.</p><p className="future-muted">Forecast generation stays unavailable until the dataset passes temporal backtesting and an approved inference provider is registered.</p></div>
+        <div className="future-callout"><BookOpen size={18} /><span>{data.forecast.status === 'available' ? 'Forecast values are provider output and must be interpreted with the stated uncertainty method.' : 'Historical demand below is descriptive and is not a prediction.'}</span></div>
+      </section>
 
-    <section className="forecast-panel forecast-explorer"><div className="forecast-section-heading"><div><h2>Emerging skills explorer</h2><p>Explore evidence-backed skill forecasts when the engine is available.</p></div><span className="forecast-count">0 skills</span></div><div className="forecast-search"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search skills" aria-label="Search skills" /></div><UnavailableState compact /></section>
+      <section className="future-panel future-emerging-panel">
+          <div className="future-panel-heading"><div><h2>Exploratory screening labels</h2><p>Audit classifications are exploratory heuristics, not validated market trends. Small or concentrated samples are displayed as insufficient support.</p></div><span className="future-count">{emerging.length} supported exploratory labels</span></div>
+        {emerging.length ? <div className="future-signal-list">{emerging.map((skill) => <div className="future-signal-row" key={skill.skillId}><strong>{skill.skillName}</strong><span>{classificationLabel(skill.classification)}</span><small>{skill.companyCount} companies · {skill.totalPostings} dated postings</small></div>)}</div> : <div className="future-empty"><strong>No skill currently meets the report’s emerging-growth criteria.</strong><span>Most skill rows are labelled insufficient-data; this is not evidence that those skills are unimportant.</span></div>}
+        <p className="future-muted">Classification is a screening label, not a validated market trend. The current collection is small and company/source biased.</p>
+      </section>
 
-    <section className="forecast-panel forecast-details"><div className="forecast-section-heading"><div><h2>Skill details</h2><p>Select a skill to review its trajectory, evidence, and limitations.</p></div><ArrowRight size={17} /></div><div className="forecast-detail-placeholder"><CheckCircle2 size={19} /><span>Select a skill from the explorer to see its future detail view.</span></div></section>
-  </div>
+      <div className="future-two-column">
+        <section className="future-panel">
+          <div className="future-panel-heading"><div><h2>Historical demand</h2><p>Observed monthly share of eligible dated postings mentioning the selected skill.</p></div></div>
+          <label className="future-select-label">Find a skill<input list="future-skill-options" value={skillSearch || data.skills.find((skill) => skill.skillId === activeSkillId)?.skillName || ''} onChange={(event) => { setSkillSearch(event.target.value); const match = data.skills.find((skill) => skill.skillName.toLowerCase() === event.target.value.toLowerCase()); if (match) { setSelectedSkillId(match.skillId); setSkillSearch(match.skillName) } }} placeholder="Type a skill name" /><datalist id="future-skill-options">{data.skills.map((skill) => <option value={skill.skillName} key={skill.skillId} />)}</datalist></label>
+          {selectedSkill && <div className="future-selected-skill"><strong>{selectedSkill.skillName}</strong><span>{selectedClassification === 'insufficient-data' ? 'insufficient support' : classificationLabel(selectedClassification!)} · {selectedSkill.totalPostings} dated postings · {selectedSkill.companyCount} companies · {selectedSkill.sourceCount} source families</span></div>}
+          {selectedSkill && selectedClassification === 'insufficient-data' && <div className="future-support-note">This skill does not meet the display floor of 30 dated postings across 3 companies and 2 source families persisting across 6 periods. The floor is only a guard against over-reading very small samples; it does not validate a trend.</div>}
+          <DemandChart observations={chartData} />
+          {data.forecast.status === 'available' && <div className="future-generation-controls"><label>Prediction horizon<select value={activeHorizonMonths} onChange={(event) => { setSelectedHorizonMonths(Number(event.target.value)); setGeneratedForecast(null) }}>{supportedHorizons.map((months) => <option key={months} value={months}>{months / 12} year{months === 12 ? '' : 's'}</option>)}</select></label><button className="primary-button" onClick={() => void requestForecast()} disabled={generating || !activeSkillId}>{generating ? 'Generating…' : 'Generate validated forecast'}</button></div>}
+          {forecastError && <p className="future-api-error" role="alert">{forecastError}</p>}
+          {generatedForecast && <div className="future-generated-output"><h3>{generatedForecast.modelId} · {generatedForecast.horizonMonths / 12}-year forecast</h3><p>Uncertainty method: {generatedForecast.uncertaintyMethod}</p><ul>{generatedForecast.values.map((point) => <li key={point.period}><span>{point.period}</span><strong>{formatPercent(point.demandShare)}</strong></li>)}</ul><small>These are provider forecast values, separate from observed historical demand.</small></div>}
+        </section>
+
+        <section className="future-panel future-personal-panel">
+          <div className="future-panel-heading"><div><h2>Your resume comparison</h2><p>Only the latest saved resume and its latest saved analysis are used.</p></div></div>
+          {data.resumeProfile.status === 'no_resume' ? <div className="future-empty"><strong>No saved resume found.</strong><span>Upload a resume first; no personal skill profile has been inferred.</span><Link className="text-button" href="/">Go to your workspace</Link></div> : <>
+            <p className="future-resume-label">Resume: <strong>{data.resumeProfile.filename}</strong></p>
+            <p className="future-profile-source">Using the latest resume saved by your signed-in account{data.resumeProfile.latestAnalysisAt ? ' and the latest analysis linked to that same resume.' : '. No analysis is linked to this resume yet.'}</p>
+            <p className="future-muted">A detected mention is not verified proficiency. Skills outside the existing ResumeIntel taxonomy remain unassessed.</p>
+            <div className="future-comparison-summary" aria-label="Resume comparison summary"><div><strong>{mentionedSkills.length}</strong><span>supported taxonomy mentions</span></div><div><strong>{explicitGaps.length}</strong><span>explicit role-specific gaps</span></div><div><strong>{data.resumeProfile.skills.length - mentionedSkills.length}</strong><span>not detected or not assessed</span></div></div>
+            {explicitGaps.length ? <div className="future-recommendations"><h3>Job-specific skill gaps</h3>{explicitGaps.map((skill) => <div className="future-recommendation" key={skill.skillId}><div><strong>{skill.skillName}</strong><p>{skill.rationale}</p></div><span className={`future-priority ${skill.developmentPriority}`}>{skill.developmentPriority} priority</span></div>)}</div> : <div className="future-empty"><strong>No learning priority inferred.</strong><span>{data.resumeProfile.latestAnalysisAt ? 'The latest saved analysis contains no exact matching missing or partial skill requirements.' : 'Run a job-description analysis to connect your resume to role-specific requirements.'}</span><Link className="text-button" href="/">Open workspace</Link></div>}
+            {mentionedSkills.length > 0 && <div className="future-mentioned-skills"><h3>Supported taxonomy mentions</h3><p>{mentionedSkills.map((skill) => skill.skillName).join(', ')}</p></div>}
+          </>}
+        </section>
+      </div>
+
+      <section className="future-panel future-explorer">
+        <div className="future-panel-heading"><div><h2>Historical skill signals</h2><p>Observed counts and heuristic audit labels. Every label here is exploratory and none is a validated market trend.</p></div><span className="future-count">{data.skills.length} skills</span></div>
+        <label className="future-search">Search skills<input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Filter by skill name" /></label>
+        {visibleSkills.length ? <div className="future-table-wrap"><table className="future-table"><thead><tr><th>Skill</th><th>Exploratory screen</th><th>Dated postings</th><th>Companies / sources</th><th>Recent observed difference*</th></tr></thead><tbody>{visibleSkills.map((skill) => { const displayClass = getDisplayClassification(skill); const hasSupport = displayClass !== 'insufficient-data'; return <tr key={skill.skillId}><td>{skill.skillName}</td><td><span className="future-classification">{hasSupport ? classificationLabel(displayClass) : 'insufficient support'}</span></td><td>{skill.totalPostings}</td><td>{skill.companyCount} / {skill.sourceCount}</td><td>{hasSupport ? `${skill.recentObservedDelta > 0 ? '+' : ''}${(skill.recentObservedDelta * 100).toFixed(1)} pp` : '— (small/concentrated sample)'}</td></tr> })}</tbody></table></div> : <div className="future-empty">No matching skill rows.</div>}
+        <p className="future-chart-caption">* Difference in share between the recent observed points, in percentage points—not an annual growth rate. It is suppressed where the display floor is not met. The comparison can span non-adjacent periods; missing months are not treated as zero.</p>
+      </section>
+
+      <details className="future-methodology"><summary>Methodology and limitations</summary><p>{data.methodology.historical}</p><p>{data.methodology.classification}</p><p>{data.methodology.resumeMatching}</p></details>
+    </>}
+  </main>
 }

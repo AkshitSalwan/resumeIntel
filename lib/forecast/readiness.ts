@@ -6,6 +6,7 @@ export type ForecastReadinessResponse = {
   code: 'FORECAST_INSUFFICIENT_DATA'
   message: string
   readiness: Record<string, unknown> | null
+  forecastSupport: Record<string, unknown> | null
 }
 
 export async function forecastReadiness(): Promise<ForecastReadinessResponse> {
@@ -17,6 +18,7 @@ export async function forecastReadiness(): Promise<ForecastReadinessResponse> {
       code: 'FORECAST_INSUFFICIENT_DATA',
       message: String(report.forecast_support?.reason ?? 'Reliable historical data is insufficient for validated forecasting.'),
       readiness: report.readiness ?? null,
+      forecastSupport: report.forecast_support ?? null,
     }
   } catch {
     return {
@@ -24,6 +26,7 @@ export async function forecastReadiness(): Promise<ForecastReadinessResponse> {
       code: 'FORECAST_INSUFFICIENT_DATA',
       message: 'Reliable historical data is insufficient for validated forecasting.',
       readiness: null,
+      forecastSupport: null,
     }
   }
 }
