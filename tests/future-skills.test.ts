@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { getDisplayClassification, readFutureSkillsArtifacts } from '@/lib/future-skills/data'
-import { buildPersonalizedSkills } from '@/lib/future-skills/personalization'
+import { buildPersonalizedSkills, buildRoadmapRecommendations } from '@/lib/future-skills/personalization'
 import { getForecastAvailability, getForecastInferenceProvider, runForecastProvider, validateForecastResult } from '@/lib/forecast/provider'
 import { getFutureSkillsPageState } from '@/lib/future-skills/view-state'
 
@@ -114,6 +114,35 @@ describe('resume personalization', () => {
     expect(result[0].resumeSignal).toBe('not_detected_by_supported_taxonomy')
     expect(result[0].jobRequirementStatus).toBe('not_assessed')
     expect(result[0].developmentPriority).toBeNull()
+  })
+
+  it('ranks relationship-backed complementary skills with historical evidence and never labels mentions as proficiency', () => {
+    const profile = buildPersonalizedSkills('JavaScript and React projects', [
+      { skillId: 'react', skillName: 'React' }, { skillId: 'testing', skillName: 'Testing' },
+      { skillId: 'aws', skillName: 'AWS' }, { skillId: 'big-data', skillName: 'Big Data' },
+    ])
+    const recommendations = buildRoadmapRecommendations({
+      profile,
+      signals: [
+        { skillId: 'react', skillName: 'React', classification: 'established', totalPostings: 20, companyCount: 2, sourceCount: 1, persistentPeriods: 7, recentObservedDelta: 0 },
+        { skillId: 'testing', skillName: 'Testing', classification: 'insufficient-data', totalPostings: 2, companyCount: 1, sourceCount: 1, persistentPeriods: 1, recentObservedDelta: 0 },
+        { skillId: 'aws', skillName: 'AWS', classification: 'insufficient-data', totalPostings: 10, companyCount: 1, sourceCount: 1, persistentPeriods: 6, recentObservedDelta: 0 },
+        { skillId: 'big-data', skillName: 'Big Data', classification: 'insufficient-data', totalPostings: 1, companyCount: 1, sourceCount: 1, persistentPeriods: 1, recentObservedDelta: 0 },
+      ],
+    })
+    expect(recommendations.map((item) => item.skillId)).toEqual(['testing'])
+    expect(recommendations[0].categories).toContain('complementary')
+    expect(recommendations[0].buildsOn).toEqual(['react'])
+    expect(recommendations[0].resumeEvidence).toContain('not proficiency')
+    expect(recommendations[0].marketEvidence).toContain('2 dated postings')
+  })
+
+  it('does not create personalized recommendations without a resume profile', () => {
+    const profile = buildPersonalizedSkills(null, [{ skillId: 'testing', skillName: 'Testing' }])
+    expect(buildRoadmapRecommendations({
+      profile,
+      signals: [{ skillId: 'testing', skillName: 'Testing', classification: 'emerging', totalPostings: 50, companyCount: 4, sourceCount: 2, persistentPeriods: 7, recentObservedDelta: 0.1 }],
+    })).toEqual([])
   })
 })
 

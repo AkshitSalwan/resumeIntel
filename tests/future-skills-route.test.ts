@@ -7,10 +7,16 @@ import { getAuthenticatedUser } from '@/lib/auth'
 import { pool } from '@/lib/db'
 import { GET } from '@/app/api/future-skills/route'
 import { POST as generateForecast } from '@/app/api/forecast/generate/route'
+import {
+  GET as getRecommendations,
+  POST as generateRecommendations,
+} from '@/app/api/future-skills/recommendations/route'
 
 const authMock = vi.mocked(getAuthenticatedUser)
 const queryMock = (pool as unknown as { query: ReturnType<typeof vi.fn> }).query
 const oldModelFlag = process.env.FUTURE_SKILLS_MODEL_ENABLED
+const oldQwenEndpoint = process.env.QWEN_INFERENCE_ENDPOINT_URL
+const oldQwenApiKey = process.env.QWEN_INFERENCE_API_KEY
 const generationRequest = () => new Request('http://localhost/api/forecast/generate', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
@@ -25,6 +31,10 @@ beforeEach(() => {
 afterEach(() => {
   if (oldModelFlag === undefined) delete process.env.FUTURE_SKILLS_MODEL_ENABLED
   else process.env.FUTURE_SKILLS_MODEL_ENABLED = oldModelFlag
+  if (oldQwenEndpoint === undefined) delete process.env.QWEN_INFERENCE_ENDPOINT_URL
+  else process.env.QWEN_INFERENCE_ENDPOINT_URL = oldQwenEndpoint
+  if (oldQwenApiKey === undefined) delete process.env.QWEN_INFERENCE_API_KEY
+  else process.env.QWEN_INFERENCE_API_KEY = oldQwenApiKey
 })
 
 describe('GET /api/future-skills', () => {
@@ -92,6 +102,53 @@ describe('POST /api/forecast/generate', () => {
     authMock.mockResolvedValue({ user: null, error: 'unauthenticated' })
     const response = await generateForecast(generationRequest())
     expect(response.status).toBe(401)
+  })
+
+  describe('/api/future-skills/recommendations', () => {
+    it('requires authentication before reading recommendation persistence', async () => {
+      authMock.mockResolvedValue({ user: null, error: 'unauthenticated' })
+      const response = await getRecommendations(new Request('http://localhost/api/future-skills/recommendations'))
+      expect(response.status).toBe(401)
+      expect(queryMock).not.toHaveBeenCalled()
+    })
+
+    it('requires configured real inference and never substitutes a deterministic result', async () => {
+      delete process.env.QWEN_INFERENCE_ENDPOINT_URL
+      delete process.env.QWEN_INFERENCE_API_KEY
+      const response = await generateRecommendations(new Request('http://localhost/api/future-skills/recommendations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      }))
+      expect(response.status).toBe(503)
+      expect(await response.json()).toMatchObject({ code: 'not_configured' })
+      expect(queryMock).not.toHaveBeenCalled()
+    })
+
+    it('validates resume identifiers and scopes reads to the authenticated owner', async () => {
+      const invalid = await getRecommendations(new Request('http://localhost/api/future-skills/recommendations?resumeId=../../other'))
+      expect(invalid.status).toBe(400)
+      expect(queryMock).not.toHaveBeenCalled()
+
+      queryMock.mockResolvedValueOnce({ rows: [] })
+      const response = await getRecommendations(new Request('http://localhost/api/future-skills/recommendations?resumeId=11111111-1111-4111-8111-111111111111'))
+      expect(response.status).toBe(404)
+      expect(queryMock.mock.calls[0][0]).toMatchObject({ values: ['11111111-1111-4111-8111-111111111111', 'user-a'] })
+    })
+
+    it('rejects malformed or oversized generation requests before database access', async () => {
+      process.env.QWEN_INFERENCE_ENDPOINT_URL = 'https://inference.example/v1/chat/completions'
+      process.env.QWEN_INFERENCE_API_KEY = 'test-secret'
+      const malformed = await generateRecommendations(new Request('http://localhost/api/future-skills/recommendations', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{',
+      }))
+      const oversized = await generateRecommendations(new Request('http://localhost/api/future-skills/recommendations', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: ' '.repeat(1025),
+      }))
+      expect(malformed.status).toBe(400)
+      expect(oversized.status).toBe(413)
+      expect(queryMock).not.toHaveBeenCalled()
+    })
   })
 
   it('rejects malformed and oversized JSON bodies', async () => {

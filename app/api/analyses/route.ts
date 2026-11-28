@@ -28,8 +28,12 @@ export async function POST(request: Request) {
   const resumeId = typeof body?.resumeId === 'string' ? body.resumeId.trim() : ''
   const workflowToken = typeof body?.workflowToken === 'string' ? body.workflowToken.trim() : ''
   const rawJobDescription = typeof body?.jobDescription === 'string' ? body.jobDescription : ''
+  const targetRoleInput = typeof body?.targetRole === 'string' ? body.targetRole.trim() : ''
+  const rawTargetRole = targetRoleInput.replace(/\s+/g, ' ')
   const validation = validateJobDescription(rawJobDescription)
   if (!resumeId || !validation.ok) return NextResponse.json({ error: !resumeId ? 'A resume is required.' : validation.error }, { status: 400 })
+  if (!rawTargetRole) return NextResponse.json({ error: 'A target career role is required.' }, { status: 400 })
+  if (rawTargetRole.length > 120 || /[\u0000-\u001f\u007f]/.test(targetRoleInput)) return NextResponse.json({ error: 'Target roles must be a single line of 120 characters or fewer.' }, { status: 400 })
 
   const client = await pool.connect()
   try {
@@ -41,7 +45,8 @@ export async function POST(request: Request) {
     }
     let result
     try {
-      result = analyzeResume(resume.rows[0].extracted_text, validation.value)
+      const analysis = analyzeResume(resume.rows[0].extracted_text, validation.value)
+      result = rawTargetRole ? { ...analysis, targetRole: rawTargetRole } : analysis
     } catch (error) {
       await client.query('ROLLBACK')
       await cleanupFailedWorkflowResume(auth.user.id, resumeId, workflowToken)

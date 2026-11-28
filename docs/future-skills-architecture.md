@@ -20,6 +20,15 @@ unvalidated fallbacks and requires evidence or an explicit
 insufficient-evidence result. The authenticated status endpoint is
 `/api/future-skills/status`; numerical forecast endpoints remain unchanged.
 
+Personalized recommendations use a separate pretrained-Qwen provider
+integration at `/api/future-skills/recommendations`. It requires an explicitly
+configured HTTPS OpenAI-compatible endpoint because Kaggle sessions are
+ephemeral and the exact checkpoint is not currently listed by Hugging Face's
+serverless Inference Providers. This route
+does not enable the fine-tuned model gate or the statistical forecast engine.
+See [`qwen-inference-setup.md`](./qwen-inference-setup.md) for deployment,
+environment, migration, and verification instructions.
+
 Training is intentionally blocked until a human-reviewed gold set and an
 NVIDIA-compatible runtime are available. The intended configuration is
 Qwen3-4B-Instruct-2507 with Unsloth, Transformers, PEFT, TRL,

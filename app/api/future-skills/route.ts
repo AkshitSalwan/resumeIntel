@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { getAuthenticatedUser } from '@/lib/auth'
 import { pool } from '@/lib/db'
 import { readFutureSkillsArtifacts } from '@/lib/future-skills/data'
-import { buildPersonalizedSkills, type SavedRequirement } from '@/lib/future-skills/personalization'
+import { buildPersonalizedSkills, buildRoadmapRecommendations, type SavedRequirement } from '@/lib/future-skills/personalization'
 
 export const runtime = 'nodejs'
 export const maxDuration = 10
@@ -68,8 +68,10 @@ export async function GET(request: Request) {
       artifacts.skills,
       requirements,
     )
+    const recommendations = buildRoadmapRecommendations({ profile: personalizedSkills, signals: artifacts.skills })
     return privateJson({
       ...artifacts,
+      recommendations,
       resumeProfile: resume ? {
         status: 'ready',
         filename: resume.filename,
