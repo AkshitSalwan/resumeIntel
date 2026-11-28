@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { getDisplayClassification, readFutureSkillsArtifacts } from '@/lib/future-skills/data'
+import { getDisplayClassification, readFutureSkillsArtifacts, summarizeMonthlyPostingVolume } from '@/lib/future-skills/data'
 import { buildPersonalizedSkills, buildRoadmapRecommendations } from '@/lib/future-skills/personalization'
 import { getForecastAvailability, getForecastInferenceProvider, runForecastProvider, validateForecastResult } from '@/lib/forecast/provider'
 import { getFutureSkillsPageState } from '@/lib/future-skills/view-state'
@@ -55,6 +55,9 @@ describe('Future Skills precomputed historical data', () => {
     expect(result.forecast.modelProviderAvailable).toBe(false)
     expect(['disabled', 'insufficient_data']).toContain(result.forecast.status)
     expect(result.monthlyDemand.some((row) => row.period === '2025-01-01')).toBe(true)
+    const postingVolume = summarizeMonthlyPostingVolume(result.monthlyDemand)
+    expect(postingVolume).toHaveLength(34)
+    expect(postingVolume.every((row) => row.eligiblePostings !== null)).toBe(true)
   })
 
   it('supports quoted CSV names without fabricating missing periods', async () => {
@@ -62,6 +65,19 @@ describe('Future Skills precomputed historical data', () => {
     const result = await readFutureSkillsArtifacts(root)
     expect(result.skills[0].skillName).toBe('Python, scripting')
     expect(result.monthlyDemand.map((point) => point.period)).toEqual(['2025-01-01', '2025-03-01'])
+  })
+
+  it('summarizes only consistent monthly posting denominators and preserves gaps', () => {
+    const result = summarizeMonthlyPostingVolume([
+      { period: '2025-03-01', eligiblePostings: 4 },
+      { period: '2025-01-01', eligiblePostings: 2 },
+      { period: '2025-01-01', eligiblePostings: 2 },
+      { period: '2025-03-01', eligiblePostings: 5 },
+    ])
+    expect(result).toEqual([
+      { period: '2025-01-01', eligiblePostings: 2 },
+      { period: '2025-03-01', eligiblePostings: null },
+    ])
   })
 
   it('returns empty arrays for a valid empty report', async () => {

@@ -5,11 +5,13 @@ import useSWR from 'swr'
 import Link from 'next/link'
 import { AlertCircle, ArrowLeft, BarChart3, BookOpen, ChevronDown, Database, RefreshCw, ShieldCheck, TrendingUp } from 'lucide-react'
 import type { FutureSkillsArtifacts, MonthlyDemandObservation, SkillSignal } from '@/lib/future-skills/data'
+import { summarizeMonthlyPostingVolume, type MonthlyPostingVolume } from '@/lib/future-skills/monthly'
 import { getDisplayClassification } from '@/lib/future-skills/classification'
 import type { PersonalizationSkill } from '@/lib/future-skills/personalization'
 import type { ForecastGenerationResult } from '@/lib/forecast/provider'
 import { getFutureSkillsPageState } from '@/lib/future-skills/view-state'
 import type { RoadmapRecommendation } from '@/lib/future-skills/personalization'
+import { SignOutButton } from '@/components/sign-out-button'
 
 type FutureSkillsResponse = FutureSkillsArtifacts & {
   resumeProfile:
@@ -95,12 +97,66 @@ function DemandChart({ observations }: { observations: MonthlyDemandObservation[
   </div>
 }
 
+function MonthlyPostingVolumeChart({ observations }: { observations: MonthlyPostingVolume[] }) {
+  const validObservations = observations.filter((row): row is MonthlyPostingVolume & { eligiblePostings: number } => row.eligiblePostings !== null)
+  if (validObservations.length === 0) {
+    return <div className="future-empty">No consistent monthly posting denominators are available for this period.</div>
+  }
+  const width = 720
+  const height = 250
+  const left = 54
+  const right = 18
+  const top = 20
+  const bottom = 42
+  const dates = validObservations.map((row) => Date.parse(row.period))
+  const minDate = Math.min(...dates)
+  const maxDate = Math.max(...dates)
+  const span = Math.max(1, maxDate - minDate)
+  const xFor = (date: number) => left + ((date - minDate) / span) * (width - left - right)
+  const scaleMaximum = Math.max(1, ...validObservations.map((row) => row.eligiblePostings))
+  const yFor = (value: number) => height - bottom - (value / scaleMaximum) * (height - top - bottom)
+  const segments: string[] = []
+  let currentSegment: string[] = []
+  validObservations.forEach((row, index) => {
+    const x = xFor(dates[index])
+    const y = yFor(row.eligiblePostings)
+    if (index > 0) {
+      const previous = new Date(dates[index - 1])
+      const current = new Date(dates[index])
+      const adjacentMonth = current.getUTCFullYear() * 12 + current.getUTCMonth() - previous.getUTCFullYear() * 12 - previous.getUTCMonth() === 1
+      if (!adjacentMonth) {
+        if (currentSegment.length > 1) segments.push(currentSegment.join(' '))
+        currentSegment = []
+      }
+    }
+    currentSegment.push(`${index === 0 || currentSegment.length === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`)
+  })
+  if (currentSegment.length > 1) segments.push(currentSegment.join(' '))
+  const ticks = [...new Set([0, Math.round(scaleMaximum / 2), scaleMaximum])]
+  const firstPeriod = validObservations[0].period.slice(0, 7)
+  const lastPeriod = validObservations.at(-1)?.period.slice(0, 7) ?? firstPeriod
+
+  return <div className="future-chart-wrap">
+    <svg className="future-demand-chart future-volume-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Monthly eligible dated job postings in reported periods; missing months are not interpolated">
+      <title>Monthly dated posting volume in the collected dataset</title>
+      {ticks.map((value) => <g key={value}><line x1={left} x2={width - right} y1={yFor(value)} y2={yFor(value)} className="future-chart-grid" /><text x={left - 8} y={yFor(value) + 4} textAnchor="end" className="future-chart-label">{value.toLocaleString()}</text></g>)}
+      {segments.map((segment, index) => <path key={index} d={segment} className="future-chart-line" />)}
+      {validObservations.map((row, index) => <circle key={row.period} cx={xFor(dates[index])} cy={yFor(row.eligiblePostings)} r="4" className="future-chart-point"><title>{row.period.slice(0, 7)}: {row.eligiblePostings.toLocaleString()} eligible dated postings</title></circle>)}
+      <text x={left} y={height - 12} className="future-chart-label">{firstPeriod}</text>
+      <text x={(left + width - right) / 2} y={height - 12} textAnchor="middle" className="future-chart-label">{validObservations[Math.floor((validObservations.length - 1) / 2)]?.period.slice(0, 7)}</text>
+      <text x={width - right} y={height - 12} textAnchor="end" className="future-chart-label">{lastPeriod}</text>
+    </svg>
+    <p className="future-chart-caption">Exact eligible-posting denominators from the monthly skill report. Months absent from the report are omitted, not treated as zero; the plotted periods are a collected sample, not the whole job market.</p>
+  </div>
+}
+
 export function FutureSkillForecast({ view = 'forecast' }: { view?: 'history' | 'forecast' }) {
   const { data, error, isLoading, mutate } = useSWR<FutureSkillsResponse>('/api/future-skills', fetchFutureSkills, { revalidateOnFocus: false })
   const pageState = getFutureSkillsPageState({ loading: isLoading, error, data })
   const [selectedSkillId, setSelectedSkillId] = useState('')
   const [skillSearch, setSkillSearch] = useState('')
   const [search, setSearch] = useState('')
+  const [historyPeriodCount, setHistoryPeriodCount] = useState('all')
   const [selectedHorizonMonths, setSelectedHorizonMonths] = useState(12)
   const [generatedForecast, setGeneratedForecast] = useState<ForecastGenerationResult | null>(null)
   const [forecastError, setForecastError] = useState('')
@@ -112,7 +168,16 @@ export function FutureSkillForecast({ view = 'forecast' }: { view?: 'history' | 
   const activeHorizonMonths = supportedHorizons.includes(selectedHorizonMonths) ? selectedHorizonMonths : supportedHorizons[0] ?? 12
   const selectedSkill = data?.skills.find((skill) => skill.skillId === activeSkillId) ?? null
   const selectedClassification = selectedSkill ? getDisplayClassification(selectedSkill) : null
-  const chartData = useMemo(() => data?.monthlyDemand.filter((row) => row.skillId === activeSkillId).sort((a, b) => a.period.localeCompare(b.period)) ?? [], [data, activeSkillId])
+  const monthlyPostingVolume = useMemo(() => summarizeMonthlyPostingVolume(data?.monthlyDemand ?? []), [data?.monthlyDemand])
+  const visibleHistoryPeriods = useMemo(
+    () => historyPeriodCount === 'all' ? monthlyPostingVolume : monthlyPostingVolume.slice(-Number(historyPeriodCount)),
+    [historyPeriodCount, monthlyPostingVolume],
+  )
+  const visibleHistoryPeriodSet = useMemo(() => new Set(visibleHistoryPeriods.map((row) => row.period)), [visibleHistoryPeriods])
+  const chartData = useMemo(
+    () => data?.monthlyDemand.filter((row) => row.skillId === activeSkillId && visibleHistoryPeriodSet.has(row.period)).sort((a, b) => a.period.localeCompare(b.period)) ?? [],
+    [data, activeSkillId, visibleHistoryPeriodSet],
+  )
   const visibleSkills = useMemo(() => data?.skills.filter((skill) => skill.skillName.toLowerCase().includes(search.trim().toLowerCase())) ?? [], [data, search])
   const dropdownSkills = useMemo(() => data?.skills.filter((skill) => skill.skillName.toLowerCase().includes(skillSearch.trim().toLowerCase())).slice(0, 12) ?? [], [data, skillSearch])
   const emerging = data?.skills.filter((skill) => ['emerging', 'rapidly-growing'].includes(getDisplayClassification(skill))) ?? []
@@ -142,7 +207,7 @@ export function FutureSkillForecast({ view = 'forecast' }: { view?: 'history' | 
   }
 
   return <main className="future-page">
-    <header className="future-topbar"><Link className="future-back-link" href="/"><ArrowLeft size={16} /> Workspace</Link><nav className="future-nav" aria-label="Future Skills pages"><Link href="/dashboard/future-skills/recommendations">Recommendations</Link><Link aria-current={view === 'history' ? 'page' : undefined} href="/dashboard/future-skills/history">History</Link><Link aria-current={view === 'forecast' ? 'page' : undefined} href="/dashboard/future-skills/forecast">Forecasting</Link></nav><span>ResumeIntel</span></header>
+    <header className="future-topbar"><Link className="future-back-link" href="/"><ArrowLeft size={16} /> Workspace</Link><nav className="future-nav" aria-label="Future Skills pages"><Link href="/dashboard/future-skills/recommendations">Recommendations</Link><Link aria-current={view === 'history' ? 'page' : undefined} href="/dashboard/future-skills/history">History</Link><Link aria-current={view === 'forecast' ? 'page' : undefined} href="/dashboard/future-skills/forecast">Forecasting</Link></nav><span>ResumeIntel</span><SignOutButton compact /></header>
     <section className="future-hero">
       <div><p className="eyebrow">{view === 'history' ? 'HISTORICAL SKILLS INTELLIGENCE' : 'VALIDATED FUTURE DEMAND'}</p><h1>{view === 'history' ? 'Historical market evidence' : 'Future demand forecasts'}</h1><p>{view === 'history' ? 'Explore observed job-posting demand from the collected dataset. These records describe the sample, not the entire market.' : 'Forecasts are shown only when the data, model, and evaluation gates pass. Personalized AI skill recommendations are separate from statistical forecasts.'}</p></div>
       <span className="future-updated"><RefreshCw size={14} /> Report snapshot · {data?.coverage.endDate ?? 'date unavailable'}</span>
@@ -168,6 +233,16 @@ export function FutureSkillForecast({ view = 'forecast' }: { view?: 'history' | 
         <p>Bars show coverage only. Missing publication dates are excluded from temporal comparisons; the report has {data.coverage.missingMonths} missing calendar months, and gaps are left visible in the chart.</p>
       </section>
       <p className="future-source-note">Date range: {data.coverage.startDate ?? 'unknown'} to {data.coverage.endDate ?? 'unknown'} · {data.coverage.companyCount} companies · {data.coverage.sourceCount} ATS source families · {data.coverage.skillCount} skills. Source-updated timestamps are excluded from time-based demand.</p>
+      {view === 'history' && <section className="future-history-controls" aria-label="Historical chart filters">
+        <label htmlFor="history-period-count">Time period
+          <select id="history-period-count" value={historyPeriodCount} onChange={(event) => setHistoryPeriodCount(event.target.value)}>
+            <option value="all">All {monthlyPostingVolume.length} reported months</option>
+            {monthlyPostingVolume.length >= 24 && <option value="24">Latest 24 reported months</option>}
+            {monthlyPostingVolume.length >= 12 && <option value="12">Latest 12 reported months</option>}
+          </select>
+        </label>
+        <p>Applies to both time-series charts. Role and skill-category filters are unavailable: the checked-in historical aggregate contains skill-by-month observations, not role or category dimensions.</p>
+      </section>}
 
       <section className="future-panel future-distribution-panel">
         <div className="future-panel-heading"><div><h2>Skill mention distribution</h2><p>Denominator: all tracked-skill mentions across dated posting rows. A posting can contribute more than one skill mention.</p></div></div>
@@ -203,7 +278,11 @@ export function FutureSkillForecast({ view = 'forecast' }: { view?: 'history' | 
         <p className="future-muted">Classification is a screening label, not a validated market trend. The current collection is small and company/source biased.</p>
       </section>}
 
-      {view === 'history' && <div className="future-two-column">
+      {view === 'history' && <div className="future-two-column future-history-charts">
+        <section className="future-panel">
+          <div className="future-panel-heading"><div><h2>Dated posting volume</h2><p>Eligible postings in each month represented in the collected report.</p></div></div>
+          <MonthlyPostingVolumeChart observations={visibleHistoryPeriods} />
+        </section>
         <section className="future-panel">
           <div className="future-panel-heading"><div><h2>Historical demand</h2><p>Observed monthly share of eligible dated postings mentioning the selected skill.</p></div></div>
           <div className="future-select-label future-skill-combobox"><label htmlFor="future-skill-search">Find a skill</label><div className="future-combobox-input"><input id="future-skill-search" role="combobox" aria-autocomplete="list" aria-expanded={dropdownOpen} aria-controls="future-skill-options" aria-activedescendant={dropdownOpen&&dropdownSkills[highlightedOption]?`future-skill-option-${dropdownSkills[highlightedOption].skillId}`:undefined} value={skillSearch || data.skills.find((skill) => skill.skillId === activeSkillId)?.skillName || ''} onFocus={()=>{setDropdownOpen(true);setHighlightedOption(0)}} onClick={()=>{setDropdownOpen(true);setSkillSearch('')}} onBlur={()=>window.setTimeout(()=>setDropdownOpen(false),120)} onChange={(event) => { setSkillSearch(event.target.value); setDropdownOpen(true); setHighlightedOption(0); const match = data.skills.find((skill) => skill.skillName.toLowerCase() === event.target.value.toLowerCase()); if (match) setSelectedSkillId(match.skillId) }} onKeyDown={(event)=>{if(event.key==='ArrowDown'){event.preventDefault();setDropdownOpen(true);setHighlightedOption((value)=>Math.min(value+1,Math.max(0,dropdownSkills.length-1)))}else if(event.key==='ArrowUp'){event.preventDefault();setHighlightedOption((value)=>Math.max(0,value-1))}else if(event.key==='Enter'&&dropdownSkills[highlightedOption]){event.preventDefault();const skill=dropdownSkills[highlightedOption];setSelectedSkillId(skill.skillId);setSkillSearch(skill.skillName);setDropdownOpen(false)}else if(event.key==='Escape'){setDropdownOpen(false)}}} placeholder="Type a skill name"/><button type="button" aria-label="Show skills" onMouseDown={(event)=>event.preventDefault()} onClick={()=>{setSkillSearch('');setDropdownOpen((value)=>!value)}}><ChevronDown size={15}/></button>{dropdownOpen&&<ul id="future-skill-options" role="listbox">{dropdownSkills.length?dropdownSkills.map((skill,index)=><li id={`future-skill-option-${skill.skillId}`} role="option" aria-selected={skill.skillId===activeSkillId} className={index===highlightedOption?'active':''} key={skill.skillId} onMouseDown={(event)=>event.preventDefault()} onClick={()=>{setSelectedSkillId(skill.skillId);setSkillSearch(skill.skillName);setDropdownOpen(false)}}>{skill.skillName}</li>):<li className="future-no-options">No matching skills</li>}</ul>}</div></div>

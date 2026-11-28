@@ -1,5 +1,11 @@
 export const MIN_PASSWORD_LENGTH = 8
 
+export function getPasswordLengthStrength(value: string) {
+  if (value.length < MIN_PASSWORD_LENGTH) return { level: 0, label: 'Below minimum' }
+  if (value.length < 12) return { level: 1, label: 'Minimum met' }
+  return { level: 2, label: 'Long passphrase' }
+}
+
 export function validateEmail(value: string) {
   const email = value.trim()
   if (!email) return 'Email address is required.'

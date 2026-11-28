@@ -111,6 +111,8 @@ describe('security configuration', () => {
   it('keeps auth UI on public Supabase configuration and protects the dashboard at the proxy', () => {
     const browserSource = readFileSync(resolve(process.cwd(), 'lib/supabase/browser.ts'), 'utf8')
     const authForm = readFileSync(resolve(process.cwd(), 'components/auth-form.tsx'), 'utf8')
+    const signupPage = readFileSync(resolve(process.cwd(), 'app/auth/signup/page.tsx'), 'utf8')
+    const signinPage = readFileSync(resolve(process.cwd(), 'app/auth/signin/page.tsx'), 'utf8')
     const proxy = readFileSync(resolve(process.cwd(), 'proxy.ts'), 'utf8')
     const signOut = readFileSync(resolve(process.cwd(), 'components/sign-out-button.tsx'), 'utf8')
 
@@ -118,9 +120,17 @@ describe('security configuration', () => {
     expect(authForm).toContain('createSupabaseBrowserClient')
     expect(authForm).not.toContain('SUPABASE_SECRET_KEY')
     expect(authForm).not.toContain('DATABASE_URL')
-    expect(proxy).toContain("request.nextUrl.pathname === '/'")
+    expect(authForm).toContain('method="POST"')
+    expect(authForm).toContain('event.preventDefault()')
+    expect(authForm).toContain('supabase.auth.signUp')
+    expect(authForm).toContain('supabase.auth.signInWithPassword')
+    expect(signupPage).toContain('<AuthForm mode="signup" />')
+    expect(signinPage).toContain('<AuthForm mode="signin" />')
+    expect(proxy).toContain("path === '/' && !data.user")
+    expect(proxy).toContain("response.headers.set('Cache-Control', 'private, no-store, max-age=0, must-revalidate')")
     expect(proxy).toContain("url.pathname = '/auth/signin'")
     expect(signOut).toContain("fetch('/api/auth/signout'")
+    expect(signOut).toContain("window.location.replace('/auth/signin')")
   })
 
   it('provides owner-scoped resume management and workflow cleanup', () => {

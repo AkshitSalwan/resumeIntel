@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import useSWR from 'swr'
 import Link from 'next/link'
 import { AlertCircle, ArrowLeft, ArrowRight, BookmarkCheck, BookmarkPlus, BookOpen, CheckCircle2, Database, RefreshCw, Sparkles } from 'lucide-react'
+import { SignOutButton } from '@/components/sign-out-button'
 
 type Recommendation = {
   skillId: string
@@ -220,6 +221,7 @@ export function FutureSkillRecommendations() {
         <Link href="/dashboard/future-skills/forecast">Forecasting</Link>
       </nav>
       <span>ResumeIntel</span>
+      <SignOutButton compact />
     </header>
 
     <section className="recommendations-hero">

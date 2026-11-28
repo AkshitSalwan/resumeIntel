@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { authErrorMessage, safeReturnPath, validateCredentials, validateEmail, validatePassword, validatePasswordConfirmation } from '../lib/auth-validation'
+import { authErrorMessage, getPasswordLengthStrength, safeReturnPath, validateCredentials, validateEmail, validatePassword, validatePasswordConfirmation } from '../lib/auth-validation'
 
 describe('authentication validation', () => {
   it('validates email and password inputs', () => {
@@ -14,6 +14,12 @@ describe('authentication validation', () => {
   it('requires matching sign-up passwords', () => {
     expect(validatePasswordConfirmation('password-one', 'password-two')).toBe('Passwords do not match.')
     expect(validatePasswordConfirmation('password-one', 'password-one')).toBeNull()
+  })
+
+  it('communicates only the enforced password-length thresholds', () => {
+    expect(getPasswordLengthStrength('short')).toEqual({ level: 0, label: 'Below minimum' })
+    expect(getPasswordLengthStrength('password')).toEqual({ level: 1, label: 'Minimum met' })
+    expect(getPasswordLengthStrength('long-passphrase')).toEqual({ level: 2, label: 'Long passphrase' })
   })
 
   it('explains authentication rate limits without exposing provider details', () => {

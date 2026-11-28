@@ -3,6 +3,8 @@ import path from 'node:path'
 import { getForecastAvailability, type ForecastAvailability } from '@/lib/forecast/provider'
 import { getDisplayClassification } from '@/lib/future-skills/classification'
 export { getDisplayClassification } from '@/lib/future-skills/classification'
+export { summarizeMonthlyPostingVolume } from '@/lib/future-skills/monthly'
+export type { MonthlyPostingVolume } from '@/lib/future-skills/monthly'
 
 export type SkillSignal = {
   skillId: string
