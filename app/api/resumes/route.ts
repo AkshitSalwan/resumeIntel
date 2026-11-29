@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { getAuthenticatedUser } from '@/lib/auth'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { pool } from '@/lib/db'
-import { extractResumeText, isSupportedResumeType, validateResumeFile } from '@/lib/resume-extraction'
+import { extractResumeText, getSupportedResumeType, ResumeExtractionError, validateResumeFile } from '@/lib/resume-extraction'
 
 export const runtime = 'nodejs'
 
@@ -35,14 +35,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'The upload request could not be read.' }, { status: 400 })
   }
 
-  if (!isSupportedResumeType(file.type)) return NextResponse.json({ error: 'Only PDF and DOCX resumes are supported.' }, { status: 400 })
+  const resumeType = getSupportedResumeType(file)
+  if (!resumeType) return NextResponse.json({ error: 'Only matching PDF and DOCX file types are supported.' }, { status: 400 })
   const validation = validateResumeFile(file)
   if (!validation.ok) return NextResponse.json({ error: validation.error }, { status: 400 })
 
   const buffer = Buffer.from(await file.arrayBuffer())
   let extractedText: string
   try {
-    extractedText = await extractResumeText(file.type, buffer)
+    extractedText = await extractResumeText(resumeType, buffer)
   } catch (error) {
     console.error('Resume extraction failed', {
       filename: file.name,
@@ -50,18 +51,40 @@ export async function POST(request: Request) {
       size: file.size,
       error,
     })
-    const message = error instanceof Error ? error.message : ''
+    const failure = error instanceof ResumeExtractionError ? error.code : null
+    let message: string
+    switch (failure) {
+      case 'no_selectable_text':
+        message = resumeType === 'application/pdf'
+          ? 'This PDF contains no selectable text. OCR is not supported; please upload a text-based PDF or DOCX.'
+          : 'We could not find enough readable text in that DOCX. Please upload a valid document.'
+        break
+      case 'password_protected':
+        message = 'This PDF is password-protected. Remove its password and upload it again.'
+        break
+      case 'unsupported_format':
+        message = 'The file contents do not match its PDF or DOCX type.'
+        break
+      case 'invalid_pdf':
+        message = 'This PDF appears to be empty, corrupted, or invalid. Please check the file and upload a valid PDF.'
+        break
+      case 'invalid_docx':
+        message = 'This DOCX appears to be empty, corrupted, or invalid. Please check the file and upload a valid DOCX.'
+        break
+      default:
+        message = resumeType === 'application/pdf'
+          ? 'We could not extract text from this PDF. Please check the file and try again.'
+          : 'We could not read that DOCX. Please check the file and try again.'
+    }
     return NextResponse.json({
-      error: message.includes('enough readable text')
-        ? 'We could not find enough selectable text in that resume. Please upload a text-based PDF or DOCX file.'
-        : 'We could not read that resume. Please check that the file is not corrupted or password-protected.',
-    }, { status: 422 })
+      error: message,
+    }, { status: failure === 'unsupported_format' ? 400 : 422 })
   }
 
   const storagePath = `${auth.user.id}/${randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
   const workflowToken = randomUUID()
   const supabase = await createSupabaseServerClient()
-  const storageResult = await supabase.storage.from('resumes').upload(storagePath, buffer, { contentType: file.type, upsert: false })
+  const storageResult = await supabase.storage.from('resumes').upload(storagePath, buffer, { contentType: resumeType, upsert: false })
   if (storageResult.error) {
     console.error('Resume storage persistence failed', { filename: file.name, error: storageResult.error })
     return NextResponse.json({ error: 'The resume could not be stored securely. Please try again.' }, { status: 503 })
@@ -70,7 +93,7 @@ export async function POST(request: Request) {
   try {
     const result = await pool.query(
       `INSERT INTO resumes (owner_id, filename, mime_type, size_bytes, extracted_text, storage_path, workflow_token) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, filename, created_at, workflow_token`,
-      [auth.user.id, file.name, file.type, file.size, extractedText.trim(), storagePath, workflowToken],
+      [auth.user.id, file.name, resumeType, file.size, extractedText.trim(), storagePath, workflowToken],
     )
 
     return NextResponse.json({ resume: result.rows[0] }, { status: 201 })

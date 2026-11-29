@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module'
+import { pathToFileURL } from 'node:url'
 import { normalizeText } from './analysis'
 
 export const MAX_RESUME_BYTES = 10 * 1024 * 1024
@@ -8,8 +10,36 @@ export const SUPPORTED_RESUME_TYPES = [
 
 export type SupportedResumeType = (typeof SUPPORTED_RESUME_TYPES)[number]
 
+export type ResumeExtractionErrorCode =
+  | 'unsupported_format'
+  | 'no_selectable_text'
+  | 'password_protected'
+  | 'invalid_pdf'
+  | 'invalid_docx'
+  | 'pdf_processing_failed'
+
+export class ResumeExtractionError extends Error {
+  constructor(readonly code: ResumeExtractionErrorCode) {
+    super(code)
+    this.name = 'ResumeExtractionError'
+  }
+}
+
+export function getSupportedResumeType(file: Pick<File, 'name' | 'type'>): SupportedResumeType | null {
+  const mimeType = SUPPORTED_RESUME_TYPES.find((type) => type === file.type)
+  const extension = file.name.split('.').pop()?.toLowerCase()
+  const extensionType = extension === 'pdf'
+    ? 'application/pdf'
+    : extension === 'docx'
+      ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      : undefined
+
+  if (mimeType && extensionType && mimeType !== extensionType) return null
+  return mimeType ?? extensionType ?? null
+}
+
 export function validateResumeFile(file: Pick<File, 'name' | 'size' | 'type'>) {
-  if (!SUPPORTED_RESUME_TYPES.includes(file.type as SupportedResumeType)) {
+  if (!getSupportedResumeType(file)) {
     return { ok: false as const, error: 'Only PDF and DOCX resumes are supported.' }
   }
   if (file.size === 0) return { ok: false as const, error: 'The resume file is empty.' }
@@ -31,33 +61,50 @@ export function normalizeExtractedResumeText(text: string) {
 
 export function assertReadableResumeText(text: string) {
   const normalized = normalizeExtractedResumeText(text)
-  if (normalized.length < 40) throw new Error('The resume did not contain enough readable text.')
+  if (normalized.length < 40) throw new ResumeExtractionError('no_selectable_text')
   return normalized
 }
 
 export async function extractResumeText(type: SupportedResumeType, buffer: Buffer) {
-  if (!hasValidFileSignature(type, buffer)) throw new Error('The file signature does not match its declared type.')
+  if (!hasValidFileSignature(type, buffer)) throw new ResumeExtractionError('unsupported_format')
   if (type === 'application/pdf') {
-    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
-    const document = await getDocument({
-      data: new Uint8Array(buffer),
-      isEvalSupported: false,
-    }).promise
+    const { getDocument, GlobalWorkerOptions } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const requireFromProject = createRequire(`${process.cwd()}/package.json`)
+    GlobalWorkerOptions.workerSrc = pathToFileURL(
+      requireFromProject.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs'),
+    ).href
+    const loadingTask = getDocument({ data: new Uint8Array(buffer), isEvalSupported: false })
     try {
+      const document = await loadingTask.promise
       const pages: string[] = []
       for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
         const page = await document.getPage(pageNumber)
         const content = await page.getTextContent()
-        pages.push(content.items.map((item) => 'str' in item ? item.str : '').join(' '))
+        pages.push(content.items
+          .map((item) => 'str' in item ? `${item.str}${item.hasEOL ? '\n' : ' '}` : '')
+          .join('')
+          .trim())
       }
-      return assertReadableResumeText(pages.join('\n'))
+      return assertReadableResumeText(pages.join('\n\n'))
+    } catch (error) {
+      if (error instanceof ResumeExtractionError) throw error
+      const errorName = error instanceof Error ? error.name : ''
+      if (errorName === 'PasswordException') throw new ResumeExtractionError('password_protected')
+      if (errorName === 'InvalidPDFException' || errorName === 'MissingPDFException') {
+        throw new ResumeExtractionError('invalid_pdf')
+      }
+      throw new ResumeExtractionError('pdf_processing_failed')
     } finally {
-      await document.cleanup()
-      await document.destroy()
+      await loadingTask.destroy()
     }
   }
-  const mammoth = await import('mammoth')
-  return assertReadableResumeText((await mammoth.extractRawText({ buffer })).value)
+  try {
+    const mammoth = await import('mammoth')
+    return assertReadableResumeText((await mammoth.extractRawText({ buffer })).value)
+  } catch (error) {
+    if (error instanceof ResumeExtractionError) throw error
+    throw new ResumeExtractionError('invalid_docx')
+  }
 }
 
 export function isSupportedResumeType(type: string): type is SupportedResumeType {

@@ -4,8 +4,9 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useRef, useState, type FormEvent } from 'react'
 import { CheckCircle2, Eye, EyeOff } from 'lucide-react'
+import { ThemeSwitcher } from '@/components/theme-switcher'
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser'
-import { authErrorMessage, getPasswordLengthStrength, safeReturnPath, validateCredentials, validateEmail, validatePassword, validatePasswordConfirmation } from '@/lib/auth-validation'
+import { authErrorMessage, getPasswordLengthStrength, isExistingAccountError, safeReturnPath, validateCredentials, validateEmail, validatePassword, validatePasswordConfirmation } from '@/lib/auth-validation'
 
 type AuthMode = 'signin' | 'signup'
 
@@ -16,6 +17,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [error, setError] = useState('')
+  const [existingAccountError, setExistingAccountError] = useState(false)
   const [notice, setNotice] = useState('')
   const [pending, setPending] = useState(false)
   const [emailTouched, setEmailTouched] = useState(false)
@@ -32,6 +34,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
     event.preventDefault()
     if (inFlight.current) return
     setError('')
+    setExistingAccountError(false)
     setNotice('')
     const validationError = validateCredentials(email, password) ?? (isSignUp ? validatePasswordConfirmation(password, confirmation) : null)
     if (validationError) {
@@ -46,10 +49,21 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
         ? await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: `${window.location.origin}/auth/signin` } })
         : await supabase.auth.signInWithPassword({ email: email.trim(), password })
       if (result.error) {
+        const existingAccount = isSignUp && isExistingAccountError(result.error)
+        setExistingAccountError(existingAccount)
         setError(authErrorMessage(result.error, mode))
         return
       }
+      if (isSignUp && result.data.user?.identities?.length === 0) {
+        setExistingAccountError(true)
+        setError(authErrorMessage({ code: 'user_already_exists' }, mode))
+        return
+      }
       if (isSignUp && !result.data.session) {
+        if (!result.data.user) {
+          setError('We could not confirm your account was created. Please try again.')
+          return
+        }
         setNotice('Account created. Check your email to confirm your address before signing in.')
         return
       }
@@ -65,7 +79,21 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
 
   return (
     <main className="auth-shell">
-      <section className="auth-card" aria-labelledby="auth-title">
+      <ThemeSwitcher />
+      <div className="auth-layout">
+        <section className="auth-story" aria-labelledby="auth-story-title">
+          <div className="brand"><div className="brand-mark" aria-hidden="true"><CheckCircle2 size={16} /></div><span>resume<span className="brand-accent">intel</span></span></div>
+          <p className="auth-story-kicker">EVIDENCE-GROUNDED CAREER INTELLIGENCE</p>
+          <h2 id="auth-story-title">{isSignUp ? 'Make your next move with clarity.' : 'Your career workspace, ready when you are.'}</h2>
+          <p className="auth-story-copy">Compare your resume with real role requirements, understand the evidence behind every result, and keep your career research in one private workspace.</p>
+          <ul className="auth-story-points">
+            <li><CheckCircle2 size={16} />Transparent, reproducible resume analysis</li>
+            <li><CheckCircle2 size={16} />Private resume files and saved comparisons</li>
+            <li><CheckCircle2 size={16} />Historical skills data clearly separated from recommendations</li>
+          </ul>
+          <p className="auth-story-foot"><CheckCircle2 size={14} /> Your account keeps your work private and in one place.</p>
+        </section>
+        <section className="auth-card" aria-labelledby="auth-title">
         <div className="brand auth-brand"><div className="brand-mark" aria-hidden="true">✦</div><span>resume<span className="brand-accent">intel</span></span></div>
         <p className="eyebrow">{isSignUp ? 'CREATE YOUR WORKSPACE' : 'WELCOME BACK'}</p>
         <h1 id="auth-title">{isSignUp ? 'Build your evidence-grounded workspace.' : 'Sign in to your workspace.'}</h1>
@@ -155,7 +183,10 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
                   : 'Re-enter your password to confirm.'}
             </span>
           </label>}
-          {error && <p className="auth-message error" role="alert">{error}</p>}
+          {error && <p className="auth-message error" role="alert">
+            {error}
+            {existingAccountError && <> <Link href="/auth/signin">Sign in</Link></>}
+          </p>}
           {notice && <p className="auth-message notice" role="status">{notice}</p>}
           <button className="primary-button full" type="submit" disabled={pending} aria-busy={pending}>
             {pending ? 'Please wait…' : isSignUp ? 'Create account' : 'Sign in'}
@@ -167,7 +198,8 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
             {isSignUp ? 'Sign in' : 'Create an account'}
           </Link>
         </p>
-      </section>
+        </section>
+      </div>
     </main>
   )
 }

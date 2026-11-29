@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { analyzeResume, calculateScore, estimateSkillProficiencies, extractRequirements, validateJobDescription, validateScoringInputs, type Requirement } from '../lib/analysis'
-import { extractResumeText, hasValidFileSignature, validateResumeFile } from '../lib/resume-extraction'
+import { extractResumeText, getSupportedResumeType, hasValidFileSignature, ResumeExtractionError, validateResumeFile } from '../lib/resume-extraction'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import PDFDocument from 'pdfkit'
@@ -8,14 +8,31 @@ import PDFDocument from 'pdfkit'
 const resume = readFileSync(resolve(process.cwd(), 'tests/fixtures/resume.txt'), 'utf8')
 const jobDescription = 'Required: Python, SQL, and AWS experience building reliable analytics. Preferred: Kubernetes and accessibility knowledge. The role must communicate findings clearly and validate data.'
 
-function createSyntheticPdf() {
+function createSyntheticPdf(pages = [
+  'Synthetic Resume',
+  'Python SQL AWS experience demonstrated in projects with strong measurable impact.',
+], encrypted = false) {
+  return new Promise<Buffer>((resolvePdf) => {
+    const document = new PDFDocument(encrypted ? { userPassword: 'resume-password', ownerPassword: 'owner-password' } : {})
+    const chunks: Buffer[] = []
+    document.on('data', (chunk: Buffer) => chunks.push(chunk))
+    document.on('end', () => resolvePdf(Buffer.concat(chunks)))
+    pages.forEach((text, index) => {
+      if (index > 0) document.addPage()
+      document.fontSize(index === 0 ? 18 : 12).text(text)
+    })
+    document.end()
+  })
+}
+
+function createImageOnlyPdf() {
   return new Promise<Buffer>((resolvePdf) => {
     const document = new PDFDocument()
     const chunks: Buffer[] = []
     document.on('data', (chunk: Buffer) => chunks.push(chunk))
     document.on('end', () => resolvePdf(Buffer.concat(chunks)))
-    document.fontSize(18).text('Synthetic Resume')
-    document.fontSize(12).text('Python SQL AWS experience demonstrated in projects.')
+    const scannedResume = readFileSync(resolve(process.cwd(), 'tests/fixtures/scanned-resume.png'))
+    document.image(scannedResume, 50, 50, { width: 500 })
     document.end()
   })
 }
@@ -185,10 +202,19 @@ describe('skill proficiency estimation', () => {
 })
 
 describe('resume upload validation', () => {
+  const docxType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+
   it('accepts supported types only within the size limit', () => {
     expect(validateResumeFile({ name: 'resume.pdf', type: 'application/pdf', size: 500 })).toEqual({ ok: true })
     expect(validateResumeFile({ name: 'resume.exe', type: 'application/octet-stream', size: 500 }).ok).toBe(false)
     expect(validateResumeFile({ name: 'resume.pdf', type: 'application/pdf', size: 10 * 1024 * 1024 + 1 }).ok).toBe(false)
+  })
+
+  it('identifies supported files by MIME type or extension without accepting conflicts', () => {
+    expect(getSupportedResumeType({ name: 'resume.PDF', type: '' })).toBe('application/pdf')
+    expect(getSupportedResumeType({ name: 'resume.docx', type: 'application/octet-stream' })).toBe(docxType)
+    expect(getSupportedResumeType({ name: 'resume.docx', type: 'application/pdf' })).toBeNull()
+    expect(getSupportedResumeType({ name: 'resume.exe', type: 'application/octet-stream' })).toBeNull()
   })
 
   it('checks file signatures instead of trusting MIME type', () => {
@@ -197,13 +223,47 @@ describe('resume upload validation', () => {
     expect(hasValidFileSignature('application/vnd.openxmlformats-officedocument.wordprocessingml.document', Buffer.from('PK\u0003\u0004'))).toBe(true)
   })
 
-  it('extracts readable text from a synthetic PDF', async () => {
-    const extracted = await extractResumeText('application/pdf', await createSyntheticPdf())
+  it('extracts selectable text from a single-page PDF and passes it to analysis', async () => {
+    const extracted = await extractResumeText('application/pdf', await createSyntheticPdf(['Synthetic Resume. Python SQL AWS experience demonstrated across several software projects.']))
     expect(extracted).toContain('Synthetic Resume')
     expect(extracted).toContain('Python SQL AWS')
+    expect(analyzeResume(extracted, jobDescription).requirements.find((item) => item.id === 'python')?.status).toBe('matched')
   })
 
-  it('rejects a malformed file after signature validation', async () => {
-    await expect(extractResumeText('application/pdf', Buffer.from('%PDF-not-a-valid-document'))).rejects.toThrow()
+  it('preserves order and page boundaries in a multi-page PDF', async () => {
+    const extracted = await extractResumeText('application/pdf', await createSyntheticPdf([
+      'First page with Python experience and project details.',
+      'Second page with SQL and AWS experience and accomplishments.',
+    ]))
+    expect(extracted.indexOf('First page')).toBeLessThan(extracted.indexOf('Second page'))
+    expect(extracted).toContain('\n\n')
+  })
+
+  it('rejects image-only PDFs with an OCR limitation error', async () => {
+    await expect(extractResumeText('application/pdf', await createImageOnlyPdf()))
+      .rejects.toMatchObject<Partial<ResumeExtractionError>>({ code: 'no_selectable_text' })
+  })
+
+  it('reports encrypted, corrupted, and empty PDFs clearly', async () => {
+    await expect(extractResumeText('application/pdf', await createSyntheticPdf(undefined, true)))
+      .rejects.toMatchObject<Partial<ResumeExtractionError>>({ code: 'password_protected' })
+    await expect(extractResumeText('application/pdf', Buffer.from('%PDF-not-a-valid-document')))
+      .rejects.toMatchObject<Partial<ResumeExtractionError>>({ code: 'invalid_pdf' })
+    expect(validateResumeFile({ name: 'empty.pdf', type: 'application/pdf', size: 0 }))
+      .toEqual({ ok: false, error: 'The resume file is empty.' })
+  })
+
+  it('extracts multi-paragraph DOCX text without changing analysis behavior', async () => {
+    const docx = readFileSync(resolve(process.cwd(), 'tests/fixtures/multi-paragraph.docx'))
+    const extracted = await extractResumeText(docxType, docx)
+    expect(extracted).toContain('Experience leading software engineering projects')
+    expect(extracted).toContain('\n')
+    expect(extracted).toContain('collaborated across product teams')
+    expect(analyzeResume(extracted, jobDescription).requirements.find((item) => item.id === 'python')?.status).toBe('matched')
+  })
+
+  it('rejects invalid DOCX documents with a typed extraction error', async () => {
+    await expect(extractResumeText(docxType, Buffer.from('PK\u0003\u0004broken')))
+      .rejects.toMatchObject<Partial<ResumeExtractionError>>({ code: 'invalid_docx' })
   })
 })

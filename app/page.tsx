@@ -3,7 +3,9 @@
 import useSWR from 'swr'
 import { useEffect, useState } from 'react'
 import { ResearchWorkspace } from '@/components/research-workspace'
+import { SkillCoverage } from '@/components/skill-coverage'
 import { SignOutButton } from '@/components/sign-out-button'
+import { ThemeSwitcher } from '@/components/theme-switcher'
 import { formatDashboardDate } from '@/lib/date-format'
 import {
   ArrowRight,
@@ -217,7 +219,7 @@ export default function Page() {
 
       <main className="main-content">
         {mobileNavOpen && <button className="mobile-nav-backdrop" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} />}
-        <header className="topbar"><button className="mobile-menu" aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileNavOpen} aria-controls="primary-navigation" onClick={() => setMobileNavOpen((open) => !open)}><Menu size={20} /></button><div className="breadcrumbs"><span>Workspace</span><span>/</span><strong>{active}</strong></div><div className="top-actions"><div className="top-avatar" aria-label={`Signed in as ${displayName}`}>{initials}</div></div></header>
+        <header className="topbar"><button className="mobile-menu" aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileNavOpen} aria-controls="primary-navigation" onClick={() => setMobileNavOpen((open) => !open)}><Menu size={20} /></button><div className="breadcrumbs"><span>Workspace</span><span>/</span><strong>{active}</strong></div><div className="top-actions"><ThemeSwitcher /><div className="top-avatar" aria-label={`Signed in as ${displayName}`}>{initials}</div></div></header>
         <div className="content-wrap">
           {active === 'Research' ? <ResearchWorkspace researchResume={researchResume} setResearchResume={setResearchResume} researchJob={researchJob} setResearchJob={setResearchJob} researchName={researchName} setResearchName={setResearchName} researchKind={researchKind} setResearchKind={setResearchKind} runResearch={runResearch} researchRunning={researchRunning} researchOutput={researchOutput || (researchRuns[0] ? JSON.stringify(researchRuns[0].result, null, 2) : '')} manuscript={manuscript || manuscriptData?.sections[0]?.content || ''} setManuscript={setManuscript} saveManuscript={saveManuscript} /> : active === 'New analysis' ? <NewAnalysisPage fileName={fileName} setFileName={setFileName} setResumeFile={setResumeFile} jobDescription={jobDescription} setJobDescription={setJobDescription} targetRole={targetRole} setTargetRole={setTargetRole} submitAnalysis={submitAnalysis} isSubmitting={isSubmitting} /> : active === 'Robustness lab' ? <RobustnessLab onRun={() => { setActive('Research'); setResearchKind('robustness'); notify('Robustness experiment ready to execute') }} /> : <>
           <section className="hero-row"><div><p className="eyebrow">{formatDashboardDate(new Date())}</p><h1>Good morning, {displayName}.</h1><p className="hero-sub">Turn your resume into your next opportunity.</p></div><button className="primary-button" onClick={() => setActive('New analysis')}><Plus size={17} /> New analysis</button></section>
@@ -233,7 +235,20 @@ export default function Page() {
           <section className="analysis-card"><div className="table-head"><span>Analysis</span><span>Resume</span><span>Match</span><span>Status</span><span></span></div>{analysesLoading ? <DashboardSkeleton label="Loading saved analyses" /> : analyses.length ? analyses.slice(0, showAllAnalyses ? analyses.length : 5).map((analysis) => <AnalysisRow key={analysis.id} role={analysis.result.targetRole || 'Saved job comparison'} company="Persisted analysis" file={resumes.find((resume) => resume.id === analysis.resume_id)?.filename ?? analysis.resume_id} score={String(analysis.result.score)} date={new Date(analysis.created_at).toLocaleDateString()} status="Complete" tone="success" onOpen={openAnalysis} id={analysis.id} />) : <div className="empty-state">{analysisError ? 'Saved analyses could not be loaded.' : 'No analyses yet. Run a real comparison to populate this workspace.'}</div>}</section>
           <section className="section-heading compact"><div><h2>Your resumes</h2><p>Private files saved to your workspace.</p></div></section><section className="analysis-card">{resumesLoading ? <DashboardSkeleton label="Loading saved resumes" /> : resumeError ? <div className="empty-state">Saved resumes could not be loaded.</div> : resumes.length ? resumes.map((resume) => <div className="table-row" key={resume.id}><div className="role-cell"><div className="company-mark"><FileText size={15} /></div><div><strong>{resume.filename}</strong><span>{new Date(resume.created_at).toLocaleDateString()} · {Math.round(resume.size_bytes / 1024)} KB</span></div></div><span>{resume.mime_type === 'application/pdf' ? 'PDF' : 'DOCX'}</span><button className="text-button" onClick={async () => { const response = await fetch(`/api/resumes/${resume.id}`, { method: 'DELETE' }); setResumeNotice(response.ok ? 'Resume deleted.' : 'Resume could not be deleted.'); if (response.ok) refreshResumes() }}>Delete</button></div>) : <div className="empty-state">No resumes uploaded yet.</div>}{resumeNotice && <p className="auth-message notice" role="status">{resumeNotice}</p>}</section>
 
-          <div className="lower-grid"><section><div className="section-heading compact"><div><h2>Latest insight</h2><p>Derived from the most recent persisted result.</p></div></div><div className="insight-card">{analysesLoading ? <DashboardSkeleton label="Loading latest insight" /> : analyses[0] ? <><div className="insight-top"><div className="insight-symbol"><Sparkles size={17} /></div><span className="tag">EVIDENCE-GROUNDED</span></div><h3>{analyses[0].result.requirements.find((requirement) => requirement.status !== 'matched')?.label ?? 'All detected requirements matched'}</h3><p>{analyses[0].result.requirements.find((requirement) => requirement.status !== 'matched')?.evidence ?? 'No evidence gaps were recorded in the latest executed analysis.'}</p></> : <><h3>No insight yet</h3><p>Run an analysis with an uploaded resume and job description to generate evidence-backed guidance.</p></>}</div></section><section><div className="section-heading compact"><div><h2>Skill coverage</h2><p>From persisted analysis evidence.</p></div></div><div className="skill-card">{analysesLoading ? <DashboardSkeleton label="Loading skill coverage" /> : analyses[0]?.result.requirements.length ? <><EvidenceCoverage requirements={analyses[0].result.requirements} />{analyses[0].result.requirements.map((requirement) => <div className="skill-row" key={requirement.label}><div className={`skill-dot ${requirement.status === 'matched' ? 'success' : requirement.status === 'partial' ? 'warning' : requirement.status === 'uncertain' ? 'caution' : 'danger'}`}></div><div className="skill-main"><strong>{requirement.label}</strong><span>{requirement.evidence ?? 'No matching resume evidence'}</span></div><span className={`status-pill ${requirement.status === 'matched' ? 'success' : requirement.status === 'partial' ? 'warning' : requirement.status === 'uncertain' ? 'neutral' : 'danger'}`}>{requirement.status}</span></div>)}</> : <div className="empty-state">Pending a real analysis run.</div>}</div></section></div>
+          <div className="lower-grid">
+            <section>
+              <div className="section-heading compact"><div><h2>Latest insight</h2><p>Derived from the most recent persisted result.</p></div></div>
+              <div className="insight-card">{analysesLoading ? <DashboardSkeleton label="Loading latest insight" /> : analyses[0] ? <><div className="insight-top"><div className="insight-symbol"><Sparkles size={17} /></div><span className="tag">EVIDENCE-GROUNDED</span></div><h3>{analyses[0].result.requirements.find((requirement) => requirement.status !== 'matched')?.label ?? 'All detected requirements matched'}</h3><p>{analyses[0].result.requirements.find((requirement) => requirement.status !== 'matched')?.evidence ?? 'No evidence gaps were recorded in the latest executed analysis.'}</p></> : <><h3>No insight yet</h3><p>Run an analysis with an uploaded resume and job description to generate evidence-backed guidance.</p></>}</div>
+            </section>
+            <section>
+              <div className="section-heading compact"><div><h2>Skill coverage</h2><p>From persisted analysis evidence.</p></div></div>
+              {analysesLoading
+                ? <div className="skill-card"><DashboardSkeleton label="Loading skill coverage" /></div>
+                : analyses[0]
+                  ? <SkillCoverage requirements={analyses[0].result.requirements} />
+                  : <div className="skill-card"><div className="empty-state">{analysisError ? 'Persisted analysis evidence could not be loaded.' : 'Pending a real analysis run.'}</div></div>}
+            </section>
+          </div>
           {selectedAnalysis && <SavedReport analysis={selectedAnalysis} onClose={() => setSelectedAnalysis(null)} />}
           </>}
         </div>
@@ -254,7 +269,30 @@ function DashboardSkeleton({ label }: { label: string }) {
 }
 
 function NewAnalysisPage({ fileName, setFileName, setResumeFile, jobDescription, setJobDescription, targetRole, setTargetRole, submitAnalysis, isSubmitting }: { fileName: string; setFileName: (value: string) => void; setResumeFile: (file: File | null) => void; jobDescription: string; setJobDescription: (value: string) => void; targetRole: string; setTargetRole: (value: string) => void; submitAnalysis: () => void; isSubmitting: boolean }) {
-  return <section className="page-panel"><div className="page-intro"><div><p className="eyebrow">ANALYSIS INTAKE</p><h1>Build a grounded comparison</h1><p className="hero-sub">Choose a target career role, then provide its job description. Extraction and scoring remain deterministic.</p></div><span className="status-pill success">PDF / DOCX supported</span></div><div className="intake-layout"><div className="intake-step"><span className="step-number">1</span><div><h2>Upload your resume</h2><p>Validated before extraction. Nothing is scored from filenames or placeholders.</p><label className="upload-zone large"><input type="file" accept=".pdf,.docx" onChange={(e) => { const file = e.target.files?.[0] || null; setResumeFile(file); setFileName(file?.name || '') }} />{fileName ? <><Check size={24} /><strong>{fileName}</strong><span>Ready for server-side extraction</span></> : <><Upload size={24} /><strong>Choose a PDF or DOCX</strong><span>Maximum 10 MB</span></>}</label></div></div><div className="intake-step"><span className="step-number">2</span><div><h2>Select the target role</h2><p>This exact role title scopes personalized future-skill recommendations.</p><input className="analysis-role-field" type="text" maxLength={120} value={targetRole} onChange={(event) => setTargetRole(event.target.value)} placeholder="e.g. Senior Frontend Engineer" aria-label="Target career role" /></div></div><div className="intake-step"><span className="step-number">3</span><div><h2>Paste the job description</h2><p>Requirements are classified with evidence from the extracted resume text.</p><textarea id="job-description" className="large-textarea" rows={12} value={jobDescription} onChange={(e) => setJobDescription(e.target.value)} placeholder="Paste the complete job description here..." aria-describedby="job-description-help" /><span id="job-description-help" className="field-help">{jobDescription.trim().length} / 80 minimum characters</span></div></div></div><div className="intake-footer"><span><ShieldCheck size={15} /> Private, deterministic, and explainable</span><button className="primary-button" onClick={submitAnalysis} disabled={isSubmitting} aria-busy={isSubmitting}>{isSubmitting ? 'Extracting and analyzing…' : 'Run analysis'} <ArrowRight size={16} /></button></div></section>
+  const [dragging, setDragging] = useState(false)
+  const [fileError, setFileError] = useState('')
+
+  function chooseFile(file: File | null) {
+    if (!file) return
+    const extension = file.name.toLowerCase().split('.').pop()
+    if (!['pdf', 'docx'].includes(extension ?? '')) {
+      setResumeFile(null)
+      setFileName('')
+      setFileError('Choose a PDF or DOCX file.')
+      return
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setResumeFile(null)
+      setFileName('')
+      setFileError('This file is larger than 10 MB. Choose a smaller resume.')
+      return
+    }
+    setFileError('')
+    setResumeFile(file)
+    setFileName(file.name)
+  }
+
+  return <section className="page-panel"><div className="page-intro"><div><p className="eyebrow">ANALYSIS INTAKE</p><h1>Build a grounded comparison</h1><p className="hero-sub">Choose a target career role, then provide its job description. Extraction and scoring remain deterministic.</p></div><span className="status-pill success">PDF / DOCX supported</span></div><div className="intake-layout"><div className="intake-step"><span className="step-number">1</span><div><h2>Upload your resume</h2><p>PDF or DOCX, up to 10 MB. Text is extracted securely on the server.</p><label className={`upload-zone large ${dragging ? 'dragging' : ''}`} onDragOver={(event) => { event.preventDefault(); setDragging(true) }} onDragLeave={() => setDragging(false)} onDrop={(event) => { event.preventDefault(); setDragging(false); chooseFile(event.dataTransfer.files[0] ?? null) }}><input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" disabled={isSubmitting} onChange={(event) => { chooseFile(event.target.files?.[0] ?? null); event.target.value = '' }} />{fileName ? <><Check size={25} /><strong>Resume ready</strong><span>{fileName}</span><small>Ready for server-side extraction</small></> : <><Upload size={25} /><strong>Drop your resume here</strong><span>or click to browse · PDF and DOCX</span><small>Maximum file size: 10 MB</small></>}</label>{fileError && <p className="upload-error" role="alert">{fileError}</p>}{fileName && <button type="button" className="upload-clear-button" disabled={isSubmitting} onClick={() => { setResumeFile(null); setFileName(''); setFileError('') }}>Remove selected file</button>}{isSubmitting && <div className="upload-progress" role="status" aria-live="polite"><span>Extracting text and preparing your analysis…</span><div className="upload-progress-track" /></div>}</div></div><div className="intake-step"><span className="step-number">2</span><div><h2>Select the target role</h2><p>This exact role title scopes personalized future-skill recommendations.</p><input className="analysis-role-field" type="text" maxLength={120} value={targetRole} onChange={(event) => setTargetRole(event.target.value)} placeholder="e.g. Senior Frontend Engineer" aria-label="Target career role" /></div></div><div className="intake-step"><span className="step-number">3</span><div><h2>Paste the job description</h2><p>Requirements are classified with evidence from the extracted resume text.</p><textarea id="job-description" className="large-textarea" rows={12} value={jobDescription} onChange={(e) => setJobDescription(e.target.value)} placeholder="Paste the complete job description here..." aria-describedby="job-description-help" /><span id="job-description-help" className="field-help">{jobDescription.trim().length} / 80 minimum characters</span></div></div></div><div className="intake-footer"><span><ShieldCheck size={15} /> Private, deterministic, and explainable</span><button className="primary-button" onClick={submitAnalysis} disabled={isSubmitting} aria-busy={isSubmitting}>{isSubmitting ? 'Extracting and analyzing…' : 'Run analysis'} <ArrowRight size={16} /></button></div></section>
 }
 
 function RobustnessLab({ onRun }: { onRun: () => void }) {
@@ -265,19 +303,6 @@ function AnalysisRow({ role, company, file, score, date, status, tone, onOpen, i
   return <div className="table-row"><div className="role-cell"><div className="company-mark">{company.slice(0, 1)}</div><div><strong>{role}</strong><span>{company}</span></div></div><div className="file-cell"><FileText size={15} /><span>{file}</span></div><div className="score-cell"><strong>{score}%</strong><div className="score-track"><i style={{ width: `${score}%` }} /></div></div><div><span className={`status-pill ${tone}`}>{status}</span><span className="date">{date}</span></div><button className="row-arrow" aria-label={`Open ${role}`} onClick={() => onOpen(id)}><ArrowRight size={16} /></button></div>
 }
 
-function EvidenceCoverage({ requirements }: { requirements: StoredAnalysis['result']['requirements'] }) {
-  const statuses = ['matched', 'partial', 'missing', 'uncertain'] as const
-  const counts = Object.fromEntries(statuses.map((status) => [status, requirements.filter((item) => item.status === status).length])) as Record<typeof statuses[number], number>
-  const total = requirements.length
-  return <div className="evidence-coverage">
-    <div className="evidence-coverage-bar" role="img" aria-label={statuses.map((status) => `${status}: ${counts[status]} of ${total}`).join(', ')}>
-      {statuses.map((status) => counts[status] > 0 && <span key={status} className={status} style={{ width: `${counts[status] / total * 100}%` }} />)}
-    </div>
-    <div className="evidence-coverage-legend">{statuses.map((status) => <span key={status}><i className={status} />{status} <strong>{counts[status]}</strong></span>)}</div>
-    <p>{total} assessed requirements · A missing or uncertain resume mention is not proof of missing proficiency.</p>
-  </div>
-}
-
 function SavedReport({ analysis, onClose }: { analysis: StoredAnalysis; onClose: () => void }) {
   const requirements = analysis.result.requirements
   const counts = {
@@ -286,5 +311,69 @@ function SavedReport({ analysis, onClose }: { analysis: StoredAnalysis; onClose:
     missing: requirements.filter((item) => item.status === 'missing').length,
     uncertain: requirements.filter((item) => item.status === 'uncertain').length,
   }
-  return <section className="detail-banner" aria-live="polite"><div><div className="report-score-overview"><div className="report-score-ring" role="img" aria-label={`${analysis.result.score}% job-description match score`} style={{ background: `conic-gradient(#5146d8 ${analysis.result.score}%, #e8eaf2 ${analysis.result.score}% 100%)` }}><span>{analysis.result.score}<small>%</small></span></div><div><strong>{analysis.result.score}% job-description match score</strong><span>Persisted report · {new Date(analysis.created_at).toLocaleString()}</span><p>{analysis.result.scoreDefinition ?? 'A deterministic score based on weighted resume evidence; it is not a hiring prediction.'}</p></div></div><p><strong>Selected target role:</strong> {analysis.result.targetRole ?? 'Not recorded for this saved analysis'}</p><p>{analysis.job_description}</p><div className="report-breakdown"><span>Matched: {counts.matched}</span><span>Partial: {counts.partial}</span><span>Missing: {counts.missing}</span><span>Uncertain: {counts.uncertain}</span>{analysis.result.scoreBreakdown && <><span>Required: {analysis.result.scoreBreakdown.required.weightedScore}%</span><span>Preferred: {analysis.result.scoreBreakdown.preferred.weightedScore}%</span></>}</div>{requirements.map((requirement) => <div className="report-requirement" key={`${requirement.importance}-${requirement.label}`}><div><strong>{requirement.label} · {requirement.importance}</strong><span className={`status-pill ${requirement.status === 'matched' ? 'success' : requirement.status === 'partial' ? 'warning' : requirement.status === 'uncertain' ? 'neutral' : 'danger'}`}>{requirement.status}</span></div><small>{requirement.requirementText ? `JD: ${requirement.requirementText}. ` : ''}{requirement.evidence ?? 'No supporting resume evidence was found.'}</small><small>{requirement.explanation ?? 'No explanation recorded.'}{requirement.section ? ` Section: ${requirement.section}.` : ''}{requirement.sourceLocation ? ` Location: ${requirement.sourceLocation}.` : ''}</small>{requirement.scoreContribution && <small>Score contribution: {requirement.scoreContribution.earnedWeight.toFixed(2)} / {requirement.scoreContribution.possibleWeight.toFixed(2)} weight ({requirement.scoreContribution.credit.toFixed(2)} credit).</small>}</div>)}{analysis.result.proficiencies?.length ? <div className="report-proficiencies"><h3>Evidence-based skill proficiency</h3><small>{analysis.result.proficiencyDefinition}</small>{analysis.result.proficiencies.map((proficiency) => <div className="report-requirement" key={proficiency.skill}><div><strong>{proficiency.normalizedName}</strong><span className={`status-pill ${proficiency.level === 'ADVANCED' ? 'success' : proficiency.level === 'INTERMEDIATE' ? 'warning' : 'danger'}`}>{proficiency.level}</span></div><small>Evidence strength: {proficiency.confidence}</small><small>{proficiency.explanation}</small>{proficiency.evidence.length ? proficiency.evidence.map((item) => <small key={`${item.section}-${item.excerpt}`}>“{item.excerpt}” · {item.section} · {item.signal}</small>) : <small>No supporting resume evidence was found. This does not establish that the skill is absent.</small>}<small>{proficiency.uncertainty}</small></div>)}</div> : null}</div><button className="outline-button" onClick={onClose}>Close <X size={14} /></button></section>
+  return <section className="saved-report" aria-label="Persisted analysis report" aria-live="polite">
+    <header className="saved-report-header">
+      <div className="report-score-overview">
+        <div className="report-score-ring" role="img" aria-label={`${analysis.result.score}% job-description match score`} style={{ background: `conic-gradient(var(--indigo) ${analysis.result.score}%, var(--line) ${analysis.result.score}% 100%)` }}>
+          <span>{analysis.result.score}<small>%</small></span>
+        </div>
+        <div className="report-score-copy">
+          <strong>{analysis.result.score}% job-description match score</strong>
+          <span>Persisted report · {new Date(analysis.created_at).toLocaleString()}</span>
+          <p>{analysis.result.scoreDefinition ?? 'A deterministic score based on weighted resume evidence; it is not a hiring prediction.'}</p>
+        </div>
+      </div>
+      <button className="outline-button saved-report-close" onClick={onClose}>Close <X size={14} /></button>
+    </header>
+    <div className="saved-report-body">
+      <p className="saved-report-role"><strong>Selected target role:</strong> {analysis.result.targetRole ?? 'Not recorded for this saved analysis'}</p>
+      <details className="saved-report-details">
+        <summary><span>Job description</span><span className="saved-report-count">View saved text</span></summary>
+        <p className="saved-report-job-description">{analysis.job_description}</p>
+      </details>
+      <div className="report-breakdown" aria-label="Requirement status summary">
+        <span>Matched: {counts.matched}</span>
+        <span>Partial: {counts.partial}</span>
+        <span>Missing: {counts.missing}</span>
+        <span>Uncertain: {counts.uncertain}</span>
+        {analysis.result.scoreBreakdown && <>
+          <span>Required: {analysis.result.scoreBreakdown.required.weightedScore}%</span>
+          <span>Preferred: {analysis.result.scoreBreakdown.preferred.weightedScore}%</span>
+        </>}
+      </div>
+      <details className="saved-report-details">
+        <summary><span>Detailed requirement evidence</span><span className="saved-report-count">{requirements.length} requirements</span></summary>
+        <div className="report-requirements-list">
+          {requirements.map((requirement) => <div className="report-requirement" key={`${requirement.importance}-${requirement.label}`}>
+            <div className="report-requirement-heading">
+              <strong>{requirement.label}</strong>
+              <span className={`status-pill ${requirement.status === 'matched' ? 'success' : requirement.status === 'partial' ? 'warning' : requirement.status === 'uncertain' ? 'neutral' : 'danger'}`}>{requirement.status}</span>
+            </div>
+            <span className="report-requirement-importance">{requirement.importance}</span>
+            <small>{requirement.requirementText ? `Job requirement: ${requirement.requirementText}. ` : ''}{requirement.evidence ?? 'No supporting resume evidence was found.'}</small>
+            <small>{requirement.explanation ?? 'No explanation recorded.'}{requirement.section ? ` Section: ${requirement.section}.` : ''}{requirement.sourceLocation ? ` Location: ${requirement.sourceLocation}.` : ''}</small>
+            {requirement.scoreContribution && <small>Score contribution: {requirement.scoreContribution.earnedWeight.toFixed(2)} / {requirement.scoreContribution.possibleWeight.toFixed(2)} weight ({requirement.scoreContribution.credit.toFixed(2)} credit).</small>}
+          </div>)}
+        </div>
+      </details>
+      {analysis.result.proficiencies?.length ? <details className="saved-report-details">
+        <summary><span>Evidence-based skill proficiency</span><span className="saved-report-count">{analysis.result.proficiencies.length} skills</span></summary>
+        <p className="report-proficiency-definition">{analysis.result.proficiencyDefinition}</p>
+        <div className="report-requirements-list">
+          {analysis.result.proficiencies.map((proficiency) => <div className="report-requirement" key={proficiency.skill}>
+            <div className="report-requirement-heading">
+              <strong>{proficiency.normalizedName}</strong>
+              <span className={`status-pill ${proficiency.level === 'ADVANCED' ? 'success' : proficiency.level === 'INTERMEDIATE' ? 'warning' : 'danger'}`}>{proficiency.level}</span>
+            </div>
+            <small>Evidence strength: {proficiency.confidence}</small>
+            <small>{proficiency.explanation}</small>
+            {proficiency.evidence.length
+              ? proficiency.evidence.map((item) => <small key={`${item.section}-${item.excerpt}`}>“{item.excerpt}” · {item.section} · {item.signal}</small>)
+              : <small>No supporting resume evidence was found. This does not establish that the skill is absent.</small>}
+            <small>{proficiency.uncertainty}</small>
+          </div>)}
+        </div>
+      </details> : null}
+    </div>
+  </section>
 }

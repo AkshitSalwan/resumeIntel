@@ -12,6 +12,7 @@ import type { ForecastGenerationResult } from '@/lib/forecast/provider'
 import { getFutureSkillsPageState } from '@/lib/future-skills/view-state'
 import type { RoadmapRecommendation } from '@/lib/future-skills/personalization'
 import { SignOutButton } from '@/components/sign-out-button'
+import { ThemeSwitcher } from '@/components/theme-switcher'
 
 type FutureSkillsResponse = FutureSkillsArtifacts & {
   resumeProfile:
@@ -181,6 +182,7 @@ export function FutureSkillForecast({ view = 'forecast' }: { view?: 'history' | 
   const visibleSkills = useMemo(() => data?.skills.filter((skill) => skill.skillName.toLowerCase().includes(search.trim().toLowerCase())) ?? [], [data, search])
   const dropdownSkills = useMemo(() => data?.skills.filter((skill) => skill.skillName.toLowerCase().includes(skillSearch.trim().toLowerCase())).slice(0, 12) ?? [], [data, skillSearch])
   const emerging = data?.skills.filter((skill) => ['emerging', 'rapidly-growing'].includes(getDisplayClassification(skill))) ?? []
+  const declining = data?.skills.filter((skill) => getDisplayClassification(skill) === 'declining') ?? []
   const explicitGaps = data?.resumeProfile.skills.filter((skill) => skill.developmentPriority !== null) ?? []
   const mentionedSkills = data?.resumeProfile.skills.filter((skill) => skill.resumeSignal === 'mentioned') ?? []
 
@@ -207,7 +209,7 @@ export function FutureSkillForecast({ view = 'forecast' }: { view?: 'history' | 
   }
 
   return <main className="future-page">
-    <header className="future-topbar"><Link className="future-back-link" href="/"><ArrowLeft size={16} /> Workspace</Link><nav className="future-nav" aria-label="Future Skills pages"><Link href="/dashboard/future-skills/recommendations">Recommendations</Link><Link aria-current={view === 'history' ? 'page' : undefined} href="/dashboard/future-skills/history">History</Link><Link aria-current={view === 'forecast' ? 'page' : undefined} href="/dashboard/future-skills/forecast">Forecasting</Link></nav><span>ResumeIntel</span><SignOutButton compact /></header>
+    <header className="future-topbar"><Link className="future-back-link" href="/"><ArrowLeft size={16} /> Workspace</Link><nav className="future-nav" aria-label="Future Skills pages"><Link href="/dashboard/future-skills/recommendations">Recommendations</Link><Link aria-current={view === 'history' ? 'page' : undefined} href="/dashboard/future-skills/history">History</Link><Link aria-current={view === 'forecast' ? 'page' : undefined} href="/dashboard/future-skills/forecast">Forecasting</Link></nav><span>ResumeIntel</span><ThemeSwitcher /><SignOutButton compact /></header>
     <section className="future-hero">
       <div><p className="eyebrow">{view === 'history' ? 'HISTORICAL SKILLS INTELLIGENCE' : 'VALIDATED FUTURE DEMAND'}</p><h1>{view === 'history' ? 'Historical market evidence' : 'Future demand forecasts'}</h1><p>{view === 'history' ? 'Explore observed job-posting demand from the collected dataset. These records describe the sample, not the entire market.' : 'Forecasts are shown only when the data, model, and evaluation gates pass. Personalized AI skill recommendations are separate from statistical forecasts.'}</p></div>
       <span className="future-updated"><RefreshCw size={14} /> Report snapshot · {data?.coverage.endDate ?? 'date unavailable'}</span>
@@ -244,10 +246,16 @@ export function FutureSkillForecast({ view = 'forecast' }: { view?: 'history' | 
         <p>Applies to both time-series charts. Role and skill-category filters are unavailable: the checked-in historical aggregate contains skill-by-month observations, not role or category dimensions.</p>
       </section>}
 
-      <section className="future-panel future-distribution-panel">
-        <div className="future-panel-heading"><div><h2>Skill mention distribution</h2><p>Denominator: all tracked-skill mentions across dated posting rows. A posting can contribute more than one skill mention.</p></div></div>
-        <div className="future-distribution-list">{[...data.skills].sort((a,b)=>b.totalPostings-a.totalPostings).slice(0,8).map((skill)=>{const mentions=data.skills.reduce((sum,item)=>sum+item.totalPostings,0);const share=mentions?skill.totalPostings/mentions:0;return <div key={skill.skillId}><span>{skill.skillName}</span><i><b style={{width:`${Math.max(1,share*100)}%`}}/></i><strong>{(share*100).toFixed(1)}%</strong><small>{skill.totalPostings}</small></div>})}</div>
-      </section>
+      <div className="future-history-overview">
+        <section className="future-panel future-distribution-panel">
+          <div className="future-panel-heading"><div><h2>Skill mention distribution</h2><p>Denominator: all tracked-skill mentions across dated posting rows. A posting can contribute more than one skill mention.</p></div></div>
+          <div className="future-distribution-list">{[...data.skills].sort((a,b)=>b.totalPostings-a.totalPostings).slice(0,8).map((skill)=>{const mentions=data.skills.reduce((sum,item)=>sum+item.totalPostings,0);const share=mentions?skill.totalPostings/mentions:0;return <div key={skill.skillId}><span>{skill.skillName}</span><i><b style={{width:`${Math.max(1,share*100)}%`}}/></i><strong>{(share*100).toFixed(1)}%</strong><small>{skill.totalPostings}</small></div>})}</div>
+        </section>
+        <section className="future-panel future-category-empty">
+          <div className="future-panel-heading"><div><h2>Category distribution</h2><p>Role and category segmentation</p></div></div>
+          <div className="future-empty"><strong>Not available in this dataset</strong><span>Historical observations contain skill-by-month totals without role or category fields. No category shares or role filters are inferred.</span></div>
+        </section>
+      </div>
 
       <section className="future-panel future-explorer">
         <div className="future-panel-heading"><div><h2>Top skills by dated posting count</h2><p>Actual report counts; one posting may mention multiple skills.</p></div></div>
@@ -273,8 +281,11 @@ export function FutureSkillForecast({ view = 'forecast' }: { view?: 'history' | 
       </>}
 
       {view === 'history' && <section className="future-panel future-emerging-panel">
-          <div className="future-panel-heading"><div><h2>Exploratory screening labels</h2><p>Audit classifications are exploratory heuristics, not validated market trends. Small or concentrated samples are displayed as insufficient support.</p></div><span className="future-count">{emerging.length} supported exploratory labels</span></div>
-        {emerging.length ? <div className="future-signal-list">{emerging.map((skill) => <div className="future-signal-row" key={skill.skillId}><strong>{skill.skillName}</strong><span>{classificationLabel(skill.classification)}</span><small>{skill.companyCount} companies · {skill.totalPostings} dated postings</small></div>)}</div> : <div className="future-empty"><strong>No skill currently meets the report’s emerging-growth criteria.</strong><span>Most skill rows are labelled insufficient-data; this is not evidence that those skills are unimportant.</span></div>}
+          <div className="future-panel-heading"><div><h2>Emerging and declining signals</h2><p>Audit classifications are exploratory heuristics, not validated market trends. Small or concentrated samples are displayed as insufficient support.</p></div></div>
+        <div className="future-signal-groups">
+          <div className="future-signal-group"><h3>Emerging signals <span className="future-count">{emerging.length}</span></h3>{emerging.length ? <div className="future-signal-list">{emerging.map((skill) => <div className="future-signal-row" key={skill.skillId}><strong>{skill.skillName}</strong><span>{classificationLabel(getDisplayClassification(skill))}</span><small>{skill.companyCount} companies · {skill.totalPostings} dated postings</small></div>)}</div> : <div className="future-empty"><strong>No supported emerging labels</strong><span>No skill currently meets the report’s emerging-growth criteria.</span></div>}</div>
+          <div className="future-signal-group"><h3>Declining signals <span className="future-count">{declining.length}</span></h3>{declining.length ? <div className="future-signal-list">{declining.map((skill) => <div className="future-signal-row" key={skill.skillId}><strong>{skill.skillName}</strong><span>{classificationLabel(getDisplayClassification(skill))}</span><small>{skill.companyCount} companies · {skill.totalPostings} dated postings</small></div>)}</div> : <div className="future-empty"><strong>No supported declining labels</strong><span>No skill currently meets the report’s declining-signal criteria.</span></div>}</div>
+        </div>
         <p className="future-muted">Classification is a screening label, not a validated market trend. The current collection is small and company/source biased.</p>
       </section>}
 

@@ -5,6 +5,7 @@ import useSWR from 'swr'
 import Link from 'next/link'
 import { AlertCircle, ArrowLeft, ArrowRight, BookmarkCheck, BookmarkPlus, BookOpen, CheckCircle2, Database, RefreshCw, Sparkles } from 'lucide-react'
 import { SignOutButton } from '@/components/sign-out-button'
+import { ThemeSwitcher } from '@/components/theme-switcher'
 
 type Recommendation = {
   skillId: string
@@ -221,6 +222,7 @@ export function FutureSkillRecommendations() {
         <Link href="/dashboard/future-skills/forecast">Forecasting</Link>
       </nav>
       <span>ResumeIntel</span>
+      <ThemeSwitcher />
       <SignOutButton compact />
     </header>
 

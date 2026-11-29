@@ -8,6 +8,7 @@ const nextConfig = {
   },
   serverExternalPackages: ['pdfjs-dist', 'mammoth'],
   outputFileTracingIncludes: {
+    '/api/resumes': ['./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs'],
     '/api/future-skills': ['./ml/skill-intelligence/data/job-postings/reports/forecasting/*.csv', './ml/skill-intelligence/data/job-postings/reports/forecasting/*.json'],
     '/api/forecast/overview': ['./ml/skill-intelligence/data/job-postings/reports/forecasting/forecast_readiness.json'],
     '/api/forecast/personalized': ['./ml/skill-intelligence/data/job-postings/reports/forecasting/forecast_readiness.json'],

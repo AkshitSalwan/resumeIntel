@@ -27,9 +27,37 @@ export function validatePasswordConfirmation(password: string, confirmation: str
   return password === confirmation ? null : 'Passwords do not match.'
 }
 
-export function authErrorMessage(error: { status?: number; code?: string } | null, mode: 'signin' | 'signup') {
-  if (error?.status === 429 || error?.code === 'over_email_send_rate_limit') {
+type AuthErrorDetails = { status?: number; code?: string; name?: string } | null
+
+export function isExistingAccountError(error: AuthErrorDetails) {
+  return error?.code === 'user_already_exists'
+    || error?.code === 'email_exists'
+    || error?.code === 'email_already_exists'
+}
+
+export function authErrorMessage(error: AuthErrorDetails, mode: 'signin' | 'signup') {
+  if (mode === 'signup' && isExistingAccountError(error)) {
+    return 'An account with this email already exists. Please sign in instead.'
+  }
+  if (error?.status === 429 || ['over_email_send_rate_limit', 'over_request_rate_limit', 'too_many_requests'].includes(error?.code ?? '')) {
     return 'Too many authentication attempts were made. Please wait a few minutes before trying again.'
+  }
+  if (error?.name === 'AuthRetryableFetchError' || error?.code === 'network_error') {
+    return 'Could not reach the authentication service. Check your connection and try again.'
+  }
+  if (mode === 'signup') {
+    if (['email_address_invalid', 'invalid_email'].includes(error?.code ?? '')) {
+      return 'Enter a valid email address.'
+    }
+    if (error?.code === 'weak_password') {
+      return 'Choose a stronger password and try again.'
+    }
+    if (['signup_disabled', 'email_provider_disabled'].includes(error?.code ?? '')) {
+      return 'Account creation is currently unavailable. Please try again later or sign in.'
+    }
+  }
+  if (mode === 'signin' && error?.code === 'email_not_confirmed') {
+    return 'Please verify your email address before signing in.'
   }
   return mode === 'signup'
     ? 'We could not create your account. Check your details and try again.'
