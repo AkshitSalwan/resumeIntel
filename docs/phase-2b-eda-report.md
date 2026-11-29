@@ -2,13 +2,13 @@
 
 ## Executive summary
 
-No genuine historical job-market dataset is present in the repository. The `forecasting/data/` directories contain only placeholders, so no historical findings, trends, rankings, or visualizations are reported.
+No genuine historical job-market dataset is present in the repository. The `ml/forecasting/data/` directories contain only placeholders, so no historical findings, trends, rankings, or visualizations are reported.
 
 ## Dataset inventory
 
 - Research datasets analyzed: **none**.
 - Synthetic unit fixtures: excluded from research analysis.
-- Sources researched but not integrated: see [source registry](../forecasting/docs/source-registry.md).
+- Sources researched but not integrated: see [source registry](../ml/forecasting/docs/source-registry.md).
 
 ## Forecasting readiness
 

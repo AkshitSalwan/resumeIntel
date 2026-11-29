@@ -97,7 +97,7 @@ used as human ground truth.
 
 ### Skill taxonomy and corrections
 
-The shared canonical taxonomy lives in `forecasting/taxonomy/skill_dictionary.py`.
+The shared canonical taxonomy lives in `ml/forecasting/taxonomy/skill_dictionary.py`.
 The initial taxonomy covers programming, AI/ML, data engineering, cloud and
 infrastructure, cybersecurity, emerging technology, and business/commercial
 skills. Business/commercial concepts added for this workflow are `sales`,

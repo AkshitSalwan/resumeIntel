@@ -123,7 +123,7 @@ def source_inventory() -> tuple[list[str], list[dict[str, object]]]:
         elif q.suffix.lower() in {".md", ".doc", ".docx", ".txt", ".rtf", ".mmd", ".svg", ".png", ".jpg", ".gif", ".jsonl", ".csv", ".bak"}:
             candidates.append((path, "Documentation, generated/vector/raster asset, data, or backup; not executable source"))
         elif q.name == ".env.example" or q.suffix == ".example": candidates.append((path, "Environment-variable template; excluded to avoid environment details and because it is not executable source"))
-        elif path.startswith(("data/", "forecasting/data/", "ml/skill-intelligence/future_skills/data/")):
+        elif path.startswith(("data/", "ml/forecasting/data/", "ml/skill-intelligence/future_skills/data/")):
             candidates.append((path, "Collected or generated data/report, not source code"))
     return ordered, [{"path": p, "reason": r} for p,r in candidates]
 

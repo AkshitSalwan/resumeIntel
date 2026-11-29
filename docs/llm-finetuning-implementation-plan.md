@@ -3,12 +3,12 @@
 ## Verified repository facts
 
 - The application is Next.js 16 App Router with a Supabase-authenticated dashboard.
-- Phase 2A/2B live under `forecasting/` and use Pydantic, pandas, pytest, and
+- Phase 2A/2B live under `ml/forecasting/` and use Pydantic, pandas, pytest, and
   optional matplotlib.
 - The canonical skill taxonomy is
-  `forecasting/taxonomy/skill_dictionary.py`; this plan reuses it rather than
+  `ml/forecasting/taxonomy/skill_dictionary.py`; this plan reuses it rather than
   creating a second taxonomy.
-- `forecasting/data/{raw,processed,normalized,exports}` contain placeholders
+- `ml/forecasting/data/{raw,processed,normalized,exports}` contain placeholders
   only. No genuine job-posting dataset has been imported.
 - Existing fixtures are synthetic unit-test inputs and are excluded from
   training and evaluation datasets.

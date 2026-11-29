@@ -72,7 +72,7 @@ def repo_html() -> Path:
         ("lib/", "Deterministic analysis, resume extraction, auth, database, research and forecast readiness"),
         ("supabase/", "PostgreSQL schema, RLS policies and reviewed migrations/remediation SQL"),
         ("tests/", "Vitest analysis, auth, date, forecast, research and security suites"),
-        ("forecasting/", "Isolated historical job-posting data pipeline, descriptive analytics and experimental time-series evaluation"),
+        ("ml/forecasting/", "Isolated historical job-posting data pipeline, descriptive analytics and experimental time-series evaluation"),
         ("ml/skill-intelligence/future_skills/", "Separate experimental annotation, export, training and inference pipeline; not integrated into the primary resume analyzer"),
     ]
     tree = "<ul>" + "".join(f"<li><code>{escape(a)}</code> — {escape(b)}</li>" for a, b in files) + "</ul>"

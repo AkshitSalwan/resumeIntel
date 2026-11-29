@@ -17,8 +17,8 @@ def build_parser() -> argparse.ArgumentParser:
     eda = subparsers.add_parser("eda", help="Generate data-driven EDA and readiness reports.")
     eda.add_argument("--input", type=Path, help="Genuine CSV or JSON source. Omit only to document unavailable data.")
     eda.add_argument("--report", type=Path, default=Path("docs/phase-2b-eda-report.md"))
-    eda.add_argument("--json-report", type=Path, default=Path("forecasting/data/exports/phase-2b-eda.json"))
-    eda.add_argument("--charts-dir", type=Path, default=Path("forecasting/data/exports/phase-2b-charts"))
+    eda.add_argument("--json-report", type=Path, default=Path("ml/forecasting/data/exports/phase-2b-eda.json"))
+    eda.add_argument("--charts-dir", type=Path, default=Path("ml/forecasting/data/exports/phase-2b-charts"))
     return parser
 
 

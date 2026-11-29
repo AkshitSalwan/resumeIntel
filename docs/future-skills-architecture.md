@@ -3,7 +3,7 @@
 The Qwen system is isolated under
 [`ml/skill-intelligence/future_skills`](../ml/skill-intelligence/future_skills/).
 It reuses the canonical taxonomy in
-[`forecasting/taxonomy/skill_dictionary.py`](../forecasting/taxonomy/skill_dictionary.py),
+[`ml/forecasting/taxonomy/skill_dictionary.py`](../ml/forecasting/taxonomy/skill_dictionary.py),
 the normalized ATS collection, and the existing QLoRA hardware/configuration
 scaffolding. It does not replace the statistical forecasting engine or change
 the numerical forecast readiness gate.
