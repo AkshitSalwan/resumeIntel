@@ -28,6 +28,14 @@ The workflow is:
 
 The bundled animation is a lightweight workflow illustration. It is not a browser recording; use the local app for a live product demonstration.
 
+## Dashboard, authentication, and themes
+
+The authenticated workspace at `/` shows saved analyses, resumes, recent research, and the latest persisted evidence. A saved report keeps its job-description match score visible and provides expandable job-description, requirement-evidence, and proficiency details. Skill Coverage summarizes the status counts from the latest saved analysis, shows a compact set of requirement rows, and makes any remaining rows expandable. These views present persisted results; they do not recalculate or change the analysis.
+
+Use `/auth/signup` to create an account and `/auth/signin` to sign in. Signup and sign-in errors are presented with user-friendly guidance, and successful signups without a session prompt the user to confirm their email. Supabase remains responsible for authentication and confirmation.
+
+The theme control offers **Light**, **Dark**, and **System** modes. The selected preference is saved in browser storage, while System follows the operating-system color preference. Theme styling changes presentation only and does not affect scores, evidence, or recommendations.
+
 ## Why the approach is research-oriented
 
 ResumeIntel treats matching as an evidence-analysis problem rather than a binary keyword lookup.
@@ -120,6 +128,12 @@ score = sum(requirement_weight × state_credit)
 
 The score is an evidence-coverage metric, not a prediction of candidate success.
 
+## PDF and DOCX extraction
+
+Resume uploads are limited to 10 MiB and validated before extraction. PDF files are parsed server-side with `pdfjs-dist`; the Next.js resume API traces the matching PDF.js worker into the production output. DOCX files are parsed server-side with `mammoth`. Both formats support multi-page or multi-paragraph text extraction while keeping the existing deterministic analysis pipeline unchanged.
+
+Scanned/image-only PDFs are not OCR-processed. If a PDF has no selectable text, the upload reports that OCR is unsupported instead of saving an empty resume as a successful extraction. Corrupt, encrypted, empty, and unsupported files return upload errors.
+
 ## Technology
 
 - **Frontend:** Next.js App Router, React, TypeScript
@@ -144,9 +158,11 @@ The score is an evidence-coverage metric, not a prediction of candidate success.
 
 ## Future Skills Intelligence
 
-The authenticated `/dashboard/forecast` page reads the repository's precomputed historical skill-demand reports through `/api/future-skills`. It displays observed monthly demand only when present, discloses date coverage and missing periods, and compares the latest saved resume with the existing deterministic skill taxonomy. Resume mentions are not proficiency verification; development priorities appear only for exact missing/partial requirements from that user's latest saved analysis.
+The authenticated Future Skills pages are `/dashboard/future-skills/history`, `/dashboard/future-skills/forecast`, and `/dashboard/future-skills/recommendations`. Historical pages read the repository's precomputed reports through `/api/future-skills`. They display observed monthly demand only when present and disclose date coverage, missing periods, and source limitations. The checked-in aggregate has no role or skill-category dimensions, so role/category breakdowns are not inferred or shown as data.
 
-No forecast is currently emitted. The checked-in readiness report has insufficient reliable date coverage, no validated forecast-support status, and no supported horizons; no trained model/provider is registered. `FUTURE_SKILLS_MODEL_ENABLED` defaults to `false`. Enabling the flag alone does not bypass readiness, forecast evaluation, horizon validation, or provider availability. The web request path reads precomputed files and owner-scoped PostgreSQL records; it does not invoke Python, run training, or launch model commands. See the Future Skills page's coverage/methodology notes for the current data boundary.
+Resume comparisons use the existing deterministic skill taxonomy. A resume mention is not proficiency verification; development priorities appear only for exact missing/partial requirements from that user's latest saved analysis. Qwen-generated learning recommendations are separate from statistical forecasts and must not be interpreted as predicted market demand.
+
+No validated statistical forecast is currently emitted. The checked-in readiness report has insufficient reliable date coverage, no validated forecast-support status, and no supported horizons. `FUTURE_SKILLS_MODEL_ENABLED` defaults to `false`; enabling it alone does not bypass readiness, forecast evaluation, horizon validation, or provider availability. The web request path reads precomputed files and owner-scoped PostgreSQL records; it does not invoke Python, run training, or launch model commands. See the Future Skills page's coverage/methodology notes for current data boundaries.
 
 ## Local development
 
@@ -195,6 +211,7 @@ Open `http://localhost:3000`.
 ```bash
 pnpm test
 pnpm lint
+pnpm exec tsc --noEmit
 pnpm build
 pnpm db:verify
 git diff --check
@@ -235,6 +252,8 @@ app/
   api/                 Authenticated API routes
   page.tsx             Dashboard and workflow orchestration
 components/
+  skill-coverage.tsx   Persisted status summary and compact evidence list
+  theme-switcher.tsx  Light, dark, and system theme preference
   research-workspace.tsx
 lib/
   analysis.ts          Requirement matching and scoring
