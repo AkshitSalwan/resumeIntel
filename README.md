@@ -248,28 +248,51 @@ Before deploying:
 ## Project structure
 
 ```text
-app/
-  api/                 Authenticated API routes
-  page.tsx             Dashboard and workflow orchestration
-components/
-  skill-coverage.tsx   Persisted status summary and compact evidence list
-  theme-switcher.tsx  Light, dark, and system theme preference
-  research-workspace.tsx
-lib/
-  analysis.ts          Requirement matching and scoring
-  research.ts          Reproducible research experiments
-  resume-extraction.ts PDF/DOCX extraction and validation
-  auth.ts              Server-side authenticated user lookup
-  db.ts                Strict-TLS PostgreSQL pool
-supabase/
-  schema.sql
-  phase1-audit.sql
-  phase2-functional-remediation.sql
-scripts/
-  verify-db-connection.mjs
-  supabase-rls-storage-audit.mjs
-tests/
+.
+├── app/                         # Next.js routes, pages, and global styles
+│   ├── api/                     # Authenticated analysis, resume, research, and skills APIs
+│   ├── auth/                    # Sign-in and sign-up pages
+│   ├── dashboard/               # Forecast and Future Skills pages
+│   ├── globals.css
+│   ├── layout.tsx
+│   └── page.tsx                 # Protected workspace dashboard
+├── components/                  # Shared auth, research, skills, and theme UI
+│   ├── auth-form.tsx
+│   ├── future-skill-forecast.tsx
+│   ├── future-skill-recommendations.tsx
+│   ├── research-workspace.tsx
+│   ├── skill-coverage.tsx
+│   ├── sign-out-button.tsx
+│   └── theme-switcher.tsx
+├── data/job-postings/           # Checked-in collection and normalized posting data
+├── docs/                        # Architecture, forecasting, and Qwen setup guides
+├── lib/
+│   ├── forecast/                # Forecast readiness and validation
+│   ├── future-skills/           # Historical data, personalization, and Qwen provider
+│   ├── supabase/                # Browser and server Supabase clients
+│   ├── analysis.ts              # Requirement matching and scoring
+│   ├── auth.ts                  # Server-side authenticated user lookup
+│   ├── auth-validation.ts
+│   ├── db.ts                    # Strict-TLS PostgreSQL pool
+│   ├── research.ts              # Reproducible research experiments
+│   └── resume-extraction.ts     # PDF/DOCX extraction and validation
+├── ml/skill-intelligence/       # Python data collection, training, and evaluation
+├── public/                      # Static assets and product artwork
+├── scripts/                     # Database verification and security audit tools
+├── supabase/                    # Database schema and policy/remediation SQL
+├── tests/                       # Vitest tests for app and API behavior
+├── .env.example
+├── eslint.config.mjs
+├── next.config.mjs
+├── package.json
+├── pnpm-lock.yaml
+├── postcss.config.mjs
+├── proxy.ts                     # Protected-route session checks
+├── tsconfig.json
+└── vitest.config.mts
 ```
+
+Research and submission materials are also kept in `forecasting/`, `copyright_submission/`, and `submission/`. Generated files, local environment files, and dependency directories are intentionally omitted.
 
 ## Future research directions
 
