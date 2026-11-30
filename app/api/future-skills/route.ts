@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getAuthenticatedUser } from '@/lib/auth'
 import { pool } from '@/lib/db'
-import { readFutureSkillsArtifacts } from '@/lib/future-skills/data'
+import { FutureSkillsArtifactError, readFutureSkillsArtifacts } from '@/lib/future-skills/data'
 import { buildPersonalizedSkills, buildRoadmapRecommendations, type SavedRequirement } from '@/lib/future-skills/personalization'
 
 export const runtime = 'nodejs'
@@ -90,6 +90,13 @@ export async function GET(request: Request) {
     })
   } catch (error) {
     console.error('Future Skills data request failed', error)
+    if (error instanceof FutureSkillsArtifactError) {
+      return privateJson({
+        error: 'Future Skills data is unavailable because a required dataset artifact is missing.',
+        code: error.code,
+        missingPath: error.missingPath,
+      }, 503)
+    }
     return privateJson({ error: 'Future Skills data is temporarily unavailable.' }, 503)
   }
 }

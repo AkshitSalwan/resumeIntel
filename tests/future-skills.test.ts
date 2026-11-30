@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { getDisplayClassification, readFutureSkillsArtifacts, summarizeMonthlyPostingVolume } from '@/lib/future-skills/data'
+import { FutureSkillsArtifactError, getDisplayClassification, readFutureSkillsArtifacts, summarizeMonthlyPostingVolume } from '@/lib/future-skills/data'
 import { buildPersonalizedSkills, buildRoadmapRecommendations } from '@/lib/future-skills/personalization'
 import { getForecastAvailability, getForecastInferenceProvider, runForecastProvider, validateForecastResult } from '@/lib/forecast/provider'
 import { getFutureSkillsPageState } from '@/lib/future-skills/view-state'
@@ -90,7 +90,11 @@ describe('Future Skills precomputed historical data', () => {
   it('fails closed for missing files and invalid numeric rows', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'resumeintel-future-skills-missing-'))
     temporaryRoots.push(root)
-    await expect(readFutureSkillsArtifacts(root)).rejects.toThrow()
+    await expect(readFutureSkillsArtifacts(root)).rejects.toMatchObject({
+      name: 'FutureSkillsArtifactError',
+      code: 'FUTURE_SKILLS_ARTIFACT_MISSING',
+    })
+    await expect(readFutureSkillsArtifacts(root)).rejects.toBeInstanceOf(FutureSkillsArtifactError)
     const invalidRoot = await makeArtifacts({ invalid: true })
     await expect(readFutureSkillsArtifacts(invalidRoot)).rejects.toThrow('out-of-range')
   })

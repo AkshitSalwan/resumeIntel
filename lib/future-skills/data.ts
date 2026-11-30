@@ -129,7 +129,23 @@ function safeReadFile(filePath: string): Promise<string> {
   return readFile(filePath).then((buffer) => {
     if (buffer.byteLength > MAX_REPORT_BYTES) throw new Error('Report artifact exceeds the allowed size.')
     return buffer.toString('utf8')
+  }).catch((error: unknown) => {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      throw new FutureSkillsArtifactError(filePath)
+    }
+    throw error
   })
+}
+
+export class FutureSkillsArtifactError extends Error {
+  readonly code = 'FUTURE_SKILLS_ARTIFACT_MISSING'
+  readonly missingPath: string
+
+  constructor(filePath: string) {
+    super(`Required Future Skills dataset is missing: ${path.relative(process.cwd(), filePath)}`)
+    this.name = 'FutureSkillsArtifactError'
+    this.missingPath = path.relative(process.cwd(), filePath)
+  }
 }
 
 function parseSignals(source: string): SkillSignal[] {

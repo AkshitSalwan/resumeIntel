@@ -1,0 +1,273 @@
+period,skill_id,skill_name,postings_requiring_skill,company_count,source_count,eligible_postings,demand_share
+2025-05-01,ai-agents,AI Agents,1,1,1,3,0.3333333333333333
+2025-07-01,ai-agents,AI Agents,1,1,1,5,0.2
+2025-08-01,ai-agents,AI Agents,1,1,1,3,0.3333333333333333
+2025-11-01,ai-agents,AI Agents,1,1,1,4,0.25
+2026-05-01,ai-agents,AI Agents,1,1,1,7,0.14285714285714285
+2026-09-01,ai-agents,AI Agents,1,1,1,14,0.07142857142857142
+2026-10-01,ai-agents,AI Agents,1,1,1,8,0.125
+2024-06-01,apache-kafka,Apache Kafka,2,1,1,2,1.0
+2025-03-01,apache-kafka,Apache Kafka,2,1,1,2,1.0
+2026-06-01,apache-kafka,Apache Kafka,1,1,1,8,0.125
+2023-09-01,apache-spark,Apache Spark,1,1,1,1,1.0
+2024-06-01,apache-spark,Apache Spark,1,1,1,2,0.5
+2024-10-01,application-security,Application Security,1,1,1,2,0.5
+2025-02-01,application-security,Application Security,2,1,1,4,0.5
+2021-04-01,artificial-intelligence,Artificial Intelligence,1,1,1,1,1.0
+2021-08-01,artificial-intelligence,Artificial Intelligence,1,1,1,1,1.0
+2022-01-01,artificial-intelligence,Artificial Intelligence,1,1,1,1,1.0
+2023-05-01,artificial-intelligence,Artificial Intelligence,1,1,1,1,1.0
+2023-09-01,artificial-intelligence,Artificial Intelligence,1,1,1,1,1.0
+2024-04-01,artificial-intelligence,Artificial Intelligence,1,1,1,1,1.0
+2024-06-01,artificial-intelligence,Artificial Intelligence,2,1,1,2,1.0
+2024-08-01,artificial-intelligence,Artificial Intelligence,1,1,1,1,1.0
+2024-10-01,artificial-intelligence,Artificial Intelligence,2,1,1,2,1.0
+2024-11-01,artificial-intelligence,Artificial Intelligence,1,1,1,1,1.0
+2024-12-01,artificial-intelligence,Artificial Intelligence,1,1,1,1,1.0
+2025-01-01,artificial-intelligence,Artificial Intelligence,2,1,1,2,1.0
+2025-02-01,artificial-intelligence,Artificial Intelligence,4,1,1,4,1.0
+2025-03-01,artificial-intelligence,Artificial Intelligence,2,1,1,2,1.0
+2025-04-01,artificial-intelligence,Artificial Intelligence,3,1,1,3,1.0
+2025-05-01,artificial-intelligence,Artificial Intelligence,3,1,1,3,1.0
+2025-06-01,artificial-intelligence,Artificial Intelligence,4,1,1,4,1.0
+2025-07-01,artificial-intelligence,Artificial Intelligence,5,1,1,5,1.0
+2025-08-01,artificial-intelligence,Artificial Intelligence,3,1,1,3,1.0
+2025-09-01,artificial-intelligence,Artificial Intelligence,4,1,1,4,1.0
+2025-10-01,artificial-intelligence,Artificial Intelligence,10,1,1,10,1.0
+2025-11-01,artificial-intelligence,Artificial Intelligence,4,1,1,4,1.0
+2025-12-01,artificial-intelligence,Artificial Intelligence,2,1,1,2,1.0
+2026-01-01,artificial-intelligence,Artificial Intelligence,4,2,1,4,1.0
+2026-02-01,artificial-intelligence,Artificial Intelligence,6,1,1,6,1.0
+2026-03-01,artificial-intelligence,Artificial Intelligence,2,2,1,2,1.0
+2026-04-01,artificial-intelligence,Artificial Intelligence,5,1,1,5,1.0
+2026-05-01,artificial-intelligence,Artificial Intelligence,7,2,1,7,1.0
+2026-06-01,artificial-intelligence,Artificial Intelligence,8,2,1,8,1.0
+2026-07-01,artificial-intelligence,Artificial Intelligence,4,1,1,4,1.0
+2026-08-01,artificial-intelligence,Artificial Intelligence,4,1,1,4,1.0
+2026-09-01,artificial-intelligence,Artificial Intelligence,14,1,1,14,1.0
+2026-10-01,artificial-intelligence,Artificial Intelligence,8,1,1,8,1.0
+2026-11-01,artificial-intelligence,Artificial Intelligence,4,1,1,4,1.0
+2025-07-01,aws,AWS,2,1,1,5,0.4
+2025-08-01,aws,AWS,1,1,1,3,0.3333333333333333
+2025-09-01,aws,AWS,1,1,1,4,0.25
+2025-10-01,aws,AWS,4,1,1,10,0.4
+2026-02-01,aws,AWS,1,1,1,6,0.16666666666666666
+2026-11-01,aws,AWS,1,1,1,4,0.25
+2024-06-01,azure,Azure,1,1,1,2,0.5
+2025-02-01,azure,Azure,2,1,1,4,0.5
+2025-03-01,azure,Azure,1,1,1,2,0.5
+2025-06-01,azure,Azure,1,1,1,4,0.25
+2025-07-01,azure,Azure,2,1,1,5,0.4
+2025-08-01,azure,Azure,1,1,1,3,0.3333333333333333
+2025-09-01,azure,Azure,1,1,1,4,0.25
+2025-10-01,azure,Azure,4,1,1,10,0.4
+2026-04-01,azure,Azure,1,1,1,5,0.2
+2026-06-01,azure,Azure,1,1,1,8,0.125
+2026-11-01,azure,Azure,1,1,1,4,0.25
+2024-06-01,big-data,Big Data,1,1,1,2,0.5
+2025-02-01,ci-cd,CI/CD,1,1,1,4,0.25
+2025-07-01,ci-cd,CI/CD,2,1,1,5,0.4
+2025-09-01,ci-cd,CI/CD,1,1,1,4,0.25
+2025-10-01,ci-cd,CI/CD,2,1,1,10,0.2
+2025-11-01,ci-cd,CI/CD,1,1,1,4,0.25
+2026-09-01,ci-cd,CI/CD,1,1,1,14,0.07142857142857142
+2025-07-01,cloud-security,Cloud Security,1,1,1,5,0.2
+2026-04-01,computer-vision,Computer Vision,1,1,1,5,0.2
+2024-04-01,cpp,C++,1,1,1,1,1.0
+2024-10-01,cpp,C++,1,1,1,2,0.5
+2025-02-01,cpp,C++,2,1,1,4,0.5
+2025-03-01,cpp,C++,1,1,1,2,0.5
+2025-07-01,cpp,C++,2,1,1,5,0.4
+2025-09-01,cpp,C++,1,1,1,4,0.25
+2025-10-01,cpp,C++,3,1,1,10,0.3
+2026-05-01,cpp,C++,1,1,1,7,0.14285714285714285
+2026-06-01,cpp,C++,1,1,1,8,0.125
+2026-09-01,cpp,C++,1,1,1,14,0.07142857142857142
+2023-09-01,data-pipelines,Data Pipelines,1,1,1,1,1.0
+2024-06-01,data-pipelines,Data Pipelines,1,1,1,2,0.5
+2025-08-01,data-pipelines,Data Pipelines,1,1,1,3,0.3333333333333333
+2026-02-01,data-pipelines,Data Pipelines,1,1,1,6,0.16666666666666666
+2026-04-01,data-pipelines,Data Pipelines,1,1,1,5,0.2
+2026-05-01,data-pipelines,Data Pipelines,1,1,1,7,0.14285714285714285
+2023-09-01,data-warehousing,Data Warehousing,1,1,1,1,1.0
+2025-04-01,deep-learning,Deep Learning,2,1,1,3,0.6666666666666666
+2025-05-01,deep-learning,Deep Learning,1,1,1,3,0.3333333333333333
+2025-06-01,deep-learning,Deep Learning,1,1,1,4,0.25
+2026-05-01,deep-learning,Deep Learning,1,1,1,7,0.14285714285714285
+2024-06-01,distributed-systems,Distributed Systems,1,1,1,2,0.5
+2024-10-01,distributed-systems,Distributed Systems,1,1,1,2,0.5
+2024-12-01,distributed-systems,Distributed Systems,1,1,1,1,1.0
+2025-01-01,distributed-systems,Distributed Systems,1,1,1,2,0.5
+2025-02-01,distributed-systems,Distributed Systems,1,1,1,4,0.25
+2025-04-01,distributed-systems,Distributed Systems,2,1,1,3,0.6666666666666666
+2025-05-01,distributed-systems,Distributed Systems,1,1,1,3,0.3333333333333333
+2025-06-01,distributed-systems,Distributed Systems,1,1,1,4,0.25
+2025-07-01,distributed-systems,Distributed Systems,3,1,1,5,0.6
+2025-08-01,distributed-systems,Distributed Systems,1,1,1,3,0.3333333333333333
+2025-10-01,distributed-systems,Distributed Systems,2,1,1,10,0.2
+2025-11-01,distributed-systems,Distributed Systems,1,1,1,4,0.25
+2026-02-01,distributed-systems,Distributed Systems,3,1,1,6,0.5
+2026-04-01,distributed-systems,Distributed Systems,1,1,1,5,0.2
+2026-05-01,distributed-systems,Distributed Systems,2,1,1,7,0.2857142857142857
+2026-07-01,distributed-systems,Distributed Systems,1,1,1,4,0.25
+2026-08-01,distributed-systems,Distributed Systems,2,1,1,4,0.5
+2026-09-01,distributed-systems,Distributed Systems,1,1,1,14,0.07142857142857142
+2026-10-01,distributed-systems,Distributed Systems,2,1,1,8,0.25
+2025-02-01,docker,Docker,1,1,1,4,0.25
+2025-09-01,docker,Docker,1,1,1,4,0.25
+2023-09-01,etl,ETL,1,1,1,1,1.0
+2024-11-01,generative-ai,Generative AI,1,1,1,1,1.0
+2026-02-01,generative-ai,Generative AI,1,1,1,6,0.16666666666666666
+2026-06-01,generative-ai,Generative AI,1,1,1,8,0.125
+2026-08-01,generative-ai,Generative AI,1,1,1,4,0.25
+2026-09-01,generative-ai,Generative AI,1,1,1,14,0.07142857142857142
+2024-10-01,go,Go,1,1,1,2,0.5
+2025-02-01,go,Go,1,1,1,4,0.25
+2025-03-01,go,Go,1,1,1,2,0.5
+2025-07-01,go,Go,1,1,1,5,0.2
+2025-08-01,go,Go,2,1,1,3,0.6666666666666666
+2025-10-01,go,Go,2,1,1,10,0.2
+2025-11-01,go,Go,1,1,1,4,0.25
+2026-02-01,go,Go,3,1,1,6,0.5
+2026-03-01,go,Go,1,1,1,2,0.5
+2026-04-01,go,Go,2,1,1,5,0.4
+2026-05-01,go,Go,1,1,1,7,0.14285714285714285
+2026-06-01,go,Go,1,1,1,8,0.125
+2026-07-01,go,Go,1,1,1,4,0.25
+2026-08-01,go,Go,1,1,1,4,0.25
+2026-09-01,go,Go,3,1,1,14,0.21428571428571427
+2026-10-01,go,Go,5,1,1,8,0.625
+2026-11-01,go,Go,2,1,1,4,0.5
+2021-04-01,google-cloud,Google Cloud,1,1,1,1,1.0
+2021-08-01,google-cloud,Google Cloud,1,1,1,1,1.0
+2022-01-01,google-cloud,Google Cloud,1,1,1,1,1.0
+2025-07-01,google-cloud,Google Cloud,2,1,1,5,0.4
+2025-10-01,google-cloud,Google Cloud,2,1,1,10,0.2
+2026-03-01,google-cloud,Google Cloud,1,1,1,2,0.5
+2026-06-01,google-cloud,Google Cloud,1,1,1,8,0.125
+2026-11-01,google-cloud,Google Cloud,1,1,1,4,0.25
+2023-09-01,hadoop,Hadoop,1,1,1,1,1.0
+2023-09-01,java,Java,1,1,1,1,1.0
+2024-10-01,java,Java,1,1,1,2,0.5
+2025-02-01,java,Java,2,1,1,4,0.5
+2025-10-01,java,Java,1,1,1,10,0.1
+2021-04-01,javascript,JavaScript,1,1,1,1,1.0
+2025-02-01,javascript,JavaScript,1,1,1,4,0.25
+2025-07-01,javascript,JavaScript,1,1,1,5,0.2
+2025-08-01,javascript,JavaScript,1,1,1,3,0.3333333333333333
+2025-09-01,javascript,JavaScript,2,1,1,4,0.5
+2025-10-01,javascript,JavaScript,1,1,1,10,0.1
+2025-11-01,javascript,JavaScript,1,1,1,4,0.25
+2026-03-01,javascript,JavaScript,1,1,1,2,0.5
+2026-05-01,javascript,JavaScript,2,2,1,7,0.2857142857142857
+2026-06-01,javascript,JavaScript,1,1,1,8,0.125
+2026-08-01,javascript,JavaScript,1,1,1,4,0.25
+2026-09-01,javascript,JavaScript,4,1,1,14,0.2857142857142857
+2026-10-01,javascript,JavaScript,3,1,1,8,0.375
+2026-11-01,javascript,JavaScript,1,1,1,4,0.25
+2021-04-01,kubernetes,Kubernetes,1,1,1,1,1.0
+2021-08-01,kubernetes,Kubernetes,1,1,1,1,1.0
+2022-01-01,kubernetes,Kubernetes,1,1,1,1,1.0
+2024-06-01,kubernetes,Kubernetes,1,1,1,2,0.5
+2024-12-01,kubernetes,Kubernetes,1,1,1,1,1.0
+2025-02-01,kubernetes,Kubernetes,2,1,1,4,0.5
+2025-03-01,kubernetes,Kubernetes,2,1,1,2,1.0
+2025-05-01,kubernetes,Kubernetes,1,1,1,3,0.3333333333333333
+2025-07-01,kubernetes,Kubernetes,2,1,1,5,0.4
+2025-08-01,kubernetes,Kubernetes,1,1,1,3,0.3333333333333333
+2025-09-01,kubernetes,Kubernetes,2,1,1,4,0.5
+2025-10-01,kubernetes,Kubernetes,5,1,1,10,0.5
+2025-11-01,kubernetes,Kubernetes,1,1,1,4,0.25
+2026-02-01,kubernetes,Kubernetes,1,1,1,6,0.16666666666666666
+2026-03-01,kubernetes,Kubernetes,1,1,1,2,0.5
+2026-06-01,kubernetes,Kubernetes,2,2,1,8,0.25
+2026-11-01,kubernetes,Kubernetes,1,1,1,4,0.25
+2025-05-01,large-language-models,Large Language Models,1,1,1,3,0.3333333333333333
+2025-06-01,large-language-models,Large Language Models,2,1,1,4,0.5
+2025-07-01,large-language-models,Large Language Models,1,1,1,5,0.2
+2025-08-01,large-language-models,Large Language Models,2,1,1,3,0.6666666666666666
+2025-09-01,large-language-models,Large Language Models,2,1,1,4,0.5
+2025-11-01,large-language-models,Large Language Models,2,1,1,4,0.5
+2026-05-01,large-language-models,Large Language Models,1,1,1,7,0.14285714285714285
+2026-06-01,large-language-models,Large Language Models,1,1,1,8,0.125
+2026-08-01,large-language-models,Large Language Models,1,1,1,4,0.25
+2026-09-01,large-language-models,Large Language Models,1,1,1,14,0.07142857142857142
+2026-10-01,large-language-models,Large Language Models,3,1,1,8,0.375
+2023-05-01,machine-learning,Machine Learning,1,1,1,1,1.0
+2024-04-01,machine-learning,Machine Learning,1,1,1,1,1.0
+2024-06-01,machine-learning,Machine Learning,1,1,1,2,0.5
+2024-08-01,machine-learning,Machine Learning,1,1,1,1,1.0
+2025-01-01,machine-learning,Machine Learning,1,1,1,2,0.5
+2025-02-01,machine-learning,Machine Learning,2,1,1,4,0.5
+2025-03-01,machine-learning,Machine Learning,1,1,1,2,0.5
+2025-04-01,machine-learning,Machine Learning,2,1,1,3,0.6666666666666666
+2025-05-01,machine-learning,Machine Learning,2,1,1,3,0.6666666666666666
+2025-06-01,machine-learning,Machine Learning,3,1,1,4,0.75
+2025-07-01,machine-learning,Machine Learning,1,1,1,5,0.2
+2025-08-01,machine-learning,Machine Learning,1,1,1,3,0.3333333333333333
+2025-10-01,machine-learning,Machine Learning,6,1,1,10,0.6
+2025-12-01,machine-learning,Machine Learning,1,1,1,2,0.5
+2026-03-01,machine-learning,Machine Learning,1,1,1,2,0.5
+2026-04-01,machine-learning,Machine Learning,1,1,1,5,0.2
+2026-05-01,machine-learning,Machine Learning,2,1,1,7,0.2857142857142857
+2026-06-01,machine-learning,Machine Learning,3,1,1,8,0.375
+2026-07-01,machine-learning,Machine Learning,1,1,1,4,0.25
+2026-08-01,machine-learning,Machine Learning,1,1,1,4,0.25
+2026-09-01,machine-learning,Machine Learning,3,1,1,14,0.21428571428571427
+2026-11-01,machine-learning,Machine Learning,1,1,1,4,0.25
+2025-07-01,network-security,Network Security,1,1,1,5,0.2
+2024-10-01,penetration-testing,Penetration Testing,1,1,1,2,0.5
+2025-02-01,penetration-testing,Penetration Testing,2,1,1,4,0.5
+2023-09-01,python,Python,1,1,1,1,1.0
+2024-06-01,python,Python,1,1,1,2,0.5
+2024-08-01,python,Python,1,1,1,1,1.0
+2024-10-01,python,Python,2,1,1,2,1.0
+2025-01-01,python,Python,2,1,1,2,1.0
+2025-02-01,python,Python,3,1,1,4,0.75
+2025-03-01,python,Python,2,1,1,2,1.0
+2025-04-01,python,Python,1,1,1,3,0.3333333333333333
+2025-06-01,python,Python,1,1,1,4,0.25
+2025-07-01,python,Python,2,1,1,5,0.4
+2025-08-01,python,Python,1,1,1,3,0.3333333333333333
+2025-09-01,python,Python,4,1,1,4,1.0
+2025-10-01,python,Python,6,1,1,10,0.6
+2025-11-01,python,Python,2,1,1,4,0.5
+2026-02-01,python,Python,3,1,1,6,0.5
+2026-03-01,python,Python,1,1,1,2,0.5
+2026-04-01,python,Python,2,1,1,5,0.4
+2026-05-01,python,Python,4,1,1,7,0.5714285714285714
+2026-06-01,python,Python,3,1,1,8,0.375
+2026-08-01,python,Python,1,1,1,4,0.25
+2026-09-01,python,Python,5,1,1,14,0.35714285714285715
+2026-10-01,python,Python,4,1,1,8,0.5
+2026-11-01,python,Python,1,1,1,4,0.25
+2025-07-01,retrieval-augmented-generation,Retrieval-Augmented Generation,1,1,1,5,0.2
+2024-12-01,rust,Rust,1,1,1,1,1.0
+2025-03-01,rust,Rust,1,1,1,2,0.5
+2025-04-01,rust,Rust,1,1,1,3,0.3333333333333333
+2025-07-01,rust,Rust,1,1,1,5,0.2
+2025-09-01,rust,Rust,1,1,1,4,0.25
+2025-10-01,rust,Rust,3,1,1,10,0.3
+2026-05-01,rust,Rust,1,1,1,7,0.14285714285714285
+2026-06-01,rust,Rust,1,1,1,8,0.125
+2026-09-01,rust,Rust,1,1,1,14,0.07142857142857142
+2026-10-01,rust,Rust,1,1,1,8,0.125
+2024-06-01,terraform,Terraform,2,1,1,2,1.0
+2024-12-01,terraform,Terraform,1,1,1,1,1.0
+2025-03-01,terraform,Terraform,2,1,1,2,1.0
+2025-05-01,terraform,Terraform,1,1,1,3,0.3333333333333333
+2025-07-01,terraform,Terraform,1,1,1,5,0.2
+2025-08-01,terraform,Terraform,1,1,1,3,0.3333333333333333
+2025-09-01,terraform,Terraform,1,1,1,4,0.25
+2025-10-01,terraform,Terraform,3,1,1,10,0.3
+2025-11-01,terraform,Terraform,1,1,1,4,0.25
+2026-04-01,terraform,Terraform,1,1,1,5,0.2
+2026-06-01,terraform,Terraform,1,1,1,8,0.125
+2021-04-01,typescript,TypeScript,1,1,1,1,1.0
+2021-08-01,typescript,TypeScript,1,1,1,1,1.0
+2022-01-01,typescript,TypeScript,1,1,1,1,1.0
+2024-08-01,typescript,TypeScript,1,1,1,1,1.0
+2025-09-01,typescript,TypeScript,1,1,1,4,0.25
+2026-03-01,typescript,TypeScript,2,2,1,2,1.0
+2026-06-01,typescript,TypeScript,1,1,1,8,0.125
+2026-09-01,typescript,TypeScript,2,1,1,14,0.14285714285714285

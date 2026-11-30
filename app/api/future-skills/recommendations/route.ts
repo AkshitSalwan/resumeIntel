@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { getAuthenticatedUser } from '@/lib/auth'
 import { pool } from '@/lib/db'
 import { estimateSkillProficiencies } from '@/lib/analysis'
-import { readFutureSkillsArtifacts } from '@/lib/future-skills/data'
+import { FutureSkillsArtifactError, readFutureSkillsArtifacts } from '@/lib/future-skills/data'
 import { buildPersonalizedSkills, buildRoadmapRecommendations, type SavedRequirement } from '@/lib/future-skills/personalization'
 import {
   generateQwenRecommendations,
@@ -473,6 +473,13 @@ export async function POST(request: Request) {
   } catch (error) {
     const providerResponse = providerErrorResponse(error)
     if (providerResponse) return providerResponse
+    if (error instanceof FutureSkillsArtifactError) {
+      return privateJson({
+        error: 'Recommendations are unavailable because a required historical dataset artifact is missing.',
+        code: error.code,
+        missingPath: error.missingPath,
+      }, 503)
+    }
     console.error('Qwen recommendation generation failed', error)
     return privateJson({ error: 'Recommendations could not be generated or saved. Verify the endpoint setup and database migration, then try again.' }, 503)
   }

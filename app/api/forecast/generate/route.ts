@@ -3,7 +3,7 @@ import { getAuthenticatedUser } from '@/lib/auth'
 import { forecastReadiness } from '@/lib/forecast/readiness'
 import { getForecastAvailability, getForecastInferenceProvider, runForecastProvider } from '@/lib/forecast/provider'
 import { isValidSkillId } from '@/lib/forecast/validation'
-import { readFutureSkillsArtifacts } from '@/lib/future-skills/data'
+import { FutureSkillsArtifactError, readFutureSkillsArtifacts } from '@/lib/future-skills/data'
 
 export const runtime = 'nodejs'
 export const maxDuration = 10
@@ -71,7 +71,14 @@ export async function POST(request: Request) {
     if (!artifacts.skills.some((skill) => skill.skillId === forecastRequest.skillId)) {
       return NextResponse.json({ error: 'Unknown skillId.' }, { status: 400 })
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof FutureSkillsArtifactError) {
+      return NextResponse.json({
+        error: 'Forecast input data is unavailable because a required dataset artifact is missing.',
+        code: error.code,
+        missingPath: error.missingPath,
+      }, { status: 503, headers: { 'Cache-Control': 'private, no-store' } })
+    }
     return NextResponse.json({ error: 'Forecast input data is temporarily unavailable.' }, { status: 503, headers: { 'Cache-Control': 'private, no-store' } })
   }
   const outcome = await runForecastProvider(provider, forecastRequest)

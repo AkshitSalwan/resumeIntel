@@ -21,6 +21,12 @@ __pycache__/
 *.py[cod]
 ml/skill-intelligence/data/*
 !ml/skill-intelligence/data/.gitkeep
+!ml/skill-intelligence/data/job-postings/
+!ml/skill-intelligence/data/job-postings/reports/
+!ml/skill-intelligence/data/job-postings/reports/forecasting/
+!ml/skill-intelligence/data/job-postings/reports/forecasting/emerging_skills.csv
+!ml/skill-intelligence/data/job-postings/reports/forecasting/monthly_skill_demand.csv
+!ml/skill-intelligence/data/job-postings/reports/forecasting/forecast_readiness.json
 ml/skill-intelligence/collection/data/*
 !ml/skill-intelligence/collection/data/.gitkeep
 ml/skill-intelligence/artifacts/*
