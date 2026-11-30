@@ -175,9 +175,10 @@ export async function extractResumeText(
       diagnostics.stage = 'pdfjs_initialization'
       diagnostics.pdfjsModuleImportStatus = 'loading'
       reportDiagnostics()
-      let pdfjs: typeof import('./pdfjs-runtime')
+      let pdfjs: import('./pdfjs-runtime').PdfjsModule
       try {
-        pdfjs = await import('./pdfjs-runtime')
+        const pdfjsRuntime = await import('./pdfjs-runtime')
+        pdfjs = await pdfjsRuntime.loadPdfjs()
         diagnostics.pdfjsModuleImportStatus = 'succeeded'
       } catch (error) {
         diagnostics.pdfjsModuleImportStatus = 'failed'

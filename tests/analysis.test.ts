@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { analyzeResume, calculateScore, estimateSkillProficiencies, extractRequirements, validateJobDescription, validateScoringInputs, type Requirement } from '../lib/analysis'
 import { extractResumeText, getSupportedResumeType, hasValidFileSignature, ResumeExtractionError, validateResumeFile } from '../lib/resume-extraction'
+import { DOMMatrix as CanvasDOMMatrix } from '@napi-rs/canvas'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import PDFDocument from 'pdfkit'
@@ -203,6 +204,21 @@ describe('skill proficiency estimation', () => {
 
 describe('resume upload validation', () => {
   const docxType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+
+  it('initializes the canvas DOMMatrix before importing PDF.js', async () => {
+    const pdfjsRuntime = await import('../lib/pdfjs-runtime')
+    const originalDOMMatrix = globalThis.DOMMatrix
+    Reflect.deleteProperty(globalThis, 'DOMMatrix')
+
+    try {
+      expect(globalThis.DOMMatrix).toBeUndefined()
+      const pdfjs = await pdfjsRuntime.loadPdfjs()
+      expect(globalThis.DOMMatrix).toBe(CanvasDOMMatrix)
+      expect(typeof pdfjs.getDocument).toBe('function')
+    } finally {
+      if (originalDOMMatrix) globalThis.DOMMatrix = originalDOMMatrix
+    }
+  })
 
   it('accepts supported types only within the size limit', () => {
     expect(validateResumeFile({ name: 'resume.pdf', type: 'application/pdf', size: 500 })).toEqual({ ok: true })

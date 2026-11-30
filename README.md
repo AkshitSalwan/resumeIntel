@@ -12,6 +12,10 @@ deterministic resume parsing, evidence-based skill-gap analysis, historical
 job-market data engineering, and an optional Qwen-powered learning
 recommendation integration.
 
+The Next.js app targets Node.js 22.x. PDF extraction initializes PDF.js with
+the `@napi-rs/canvas` DOMMatrix implementation before importing PDF.js; deploy
+the resume route with the matching Linux native canvas package available.
+
 - Parse PDF and DOCX resumes and identify supported skills with deterministic,
   inspectable rules.
 - Compare resume evidence with job requirements and surface matched, partial,
