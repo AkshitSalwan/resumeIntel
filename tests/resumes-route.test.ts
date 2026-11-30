@@ -2,6 +2,7 @@ import { once } from 'node:events'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import PDFDocument from 'pdfkit'
 import { analyzeResume } from '../lib/analysis'
+import { getResumeExtractionErrorDetails } from '../lib/resume-extraction'
 import { POST } from '../app/api/resumes/route'
 
 const mocks = vi.hoisted(() => ({
@@ -77,6 +78,27 @@ describe('resume upload route extraction', () => {
 
     expect(response.status).toBe(422)
     expect(body.error).toContain('OCR is not supported')
+    expect(body).toMatchObject({
+      code: 'no_selectable_text',
+      diagnostics: {
+        stage: 'text_validation',
+        runtime: 'nodejs',
+        nodeVersion: expect.any(String),
+        pdfParserInitialized: true,
+        pdfjsModuleResolutionStatus: 'resolved',
+        pdfjsModuleImportStatus: 'succeeded',
+        workerResolutionStatus: 'resolved',
+        workerResolved: true,
+        workerFileExists: true,
+        standardFontPathResolutionStatus: 'resolved',
+        standardFontPathExists: true,
+        cMapPathResolutionStatus: 'resolved',
+        cMapPathExists: true,
+        pagesDetected: 1,
+        extractedTextLength: 0,
+        errorCategory: 'no_selectable_text',
+      },
+    })
     expect(mocks.upload).not.toHaveBeenCalled()
     expect(mocks.query).not.toHaveBeenCalled()
   })
@@ -106,6 +128,17 @@ describe('resume upload route extraction', () => {
     } finally {
       log.mockRestore()
     }
+  })
+
+  it('sanitizes parser error messages and stack frames', () => {
+    const details = getResumeExtractionErrorDetails(new Error(
+      'Authorization: Bearer private-token; token=another-secret; user@example.com; /Users/alice/private',
+    ))
+    expect(details.message).not.toContain('private-token')
+    expect(details.message).not.toContain('another-secret')
+    expect(details.message).not.toContain('user@example.com')
+    expect(details.message).not.toContain('/Users/alice')
+    expect(details.stackFrames.every((frame) => !frame.includes('/Users/'))).toBe(true)
   })
 
   it('returns clear errors for empty and password-protected PDFs', async () => {

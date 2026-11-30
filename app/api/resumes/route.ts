@@ -6,6 +6,7 @@ import { pool } from '@/lib/db'
 import {
   extractResumeText,
   getResumeExtractionErrorCategory,
+  getResumeExtractionErrorDetails,
   getSupportedResumeType,
   ResumeExtractionError,
   validateResumeFile,
@@ -75,6 +76,8 @@ export async function POST(request: Request) {
       ...extractionDiagnostics,
     })
   } catch (error) {
+    const originalError = error instanceof ResumeExtractionError ? error.cause : error
+    const errorDetails = originalError === undefined ? null : getResumeExtractionErrorDetails(originalError)
     console.error('Resume extraction failed', {
       filename: diagnosticFilename,
       mimeType: file.type,
@@ -83,6 +86,13 @@ export async function POST(request: Request) {
       errorCategory: error instanceof ResumeExtractionError
         ? error.diagnostics?.errorCategory ?? error.code
         : getResumeExtractionErrorCategory(error),
+      errorName: error instanceof ResumeExtractionError
+        ? error.diagnostics?.errorName ?? errorDetails?.name ?? null
+        : errorDetails?.name ?? null,
+      errorMessage: error instanceof ResumeExtractionError
+        ? error.diagnostics?.errorMessage ?? errorDetails?.message ?? null
+        : errorDetails?.message ?? null,
+      stackFrames: errorDetails?.stackFrames ?? [],
     })
     const failure = error instanceof ResumeExtractionError ? error.code : null
     let message: string
@@ -109,8 +119,11 @@ export async function POST(request: Request) {
           ? 'We could not extract text from this PDF. Please check the file and try again.'
           : 'We could not read that DOCX. Please check the file and try again.'
     }
+    const safeDiagnostics = error instanceof ResumeExtractionError ? error.diagnostics : extractionDiagnostics
     return NextResponse.json({
       error: message,
+      code: error instanceof ResumeExtractionError ? error.code : 'extraction_failed',
+      ...(safeDiagnostics ? { diagnostics: safeDiagnostics } : {}),
     }, { status: failure === 'unsupported_format' ? 400 : 422 })
   }
 

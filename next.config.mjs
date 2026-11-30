@@ -6,12 +6,14 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
-  serverExternalPackages: ['pdfjs-dist', 'mammoth'],
+  serverExternalPackages: ['pdfjs-dist', 'mammoth', '@napi-rs/canvas'],
   outputFileTracingIncludes: {
     '/api/resumes': [
       './node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs',
       './node_modules/pdfjs-dist/cmaps/**/*',
       './node_modules/pdfjs-dist/standard_fonts/**/*',
+      './node_modules/@napi-rs/canvas/**/*',
+      './node_modules/.pnpm/@napi-rs+canvas-*/node_modules/@napi-rs/canvas-*/**/*',
     ],
     '/api/future-skills': ['./ml/skill-intelligence/data/job-postings/reports/forecasting/*.csv', './ml/skill-intelligence/data/job-postings/reports/forecasting/*.json'],
     '/api/future-skills/recommendations': ['./ml/skill-intelligence/data/job-postings/reports/forecasting/*.csv', './ml/skill-intelligence/data/job-postings/reports/forecasting/*.json'],
