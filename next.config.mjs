@@ -8,7 +8,11 @@ const nextConfig = {
   },
   serverExternalPackages: ['pdfjs-dist', 'mammoth'],
   outputFileTracingIncludes: {
-    '/api/resumes': ['./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs'],
+    '/api/resumes': [
+      './node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs',
+      './node_modules/pdfjs-dist/cmaps/**/*',
+      './node_modules/pdfjs-dist/standard_fonts/**/*',
+    ],
     '/api/future-skills': ['./ml/skill-intelligence/data/job-postings/reports/forecasting/*.csv', './ml/skill-intelligence/data/job-postings/reports/forecasting/*.json'],
     '/api/future-skills/recommendations': ['./ml/skill-intelligence/data/job-postings/reports/forecasting/*.csv', './ml/skill-intelligence/data/job-postings/reports/forecasting/*.json'],
     '/api/future-skills/learning-list': ['./ml/skill-intelligence/data/job-postings/reports/forecasting/*.csv', './ml/skill-intelligence/data/job-postings/reports/forecasting/*.json'],

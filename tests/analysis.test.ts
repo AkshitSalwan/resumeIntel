@@ -181,8 +181,8 @@ describe('skill proficiency estimation', () => {
     expect(negative[0]).toMatchObject({ level: 'NOT_ENOUGH_EVIDENCE', evidence: [] })
   })
 
-  it('does not estimate unsupported skills outside the maintained taxonomy', () => {
-    expect(estimateSkillProficiencies('Experience\nBuilt Go services and Rust tools.')).toEqual([])
+  it('recognizes Go and Rust from the current skill taxonomy', () => {
+    expect(estimateSkillProficiencies('Experience\nBuilt Go services and Rust tools.').map((skill) => skill.skill)).toEqual(['go', 'rust'])
   })
 
   it('preserves certification provenance and does not alter the ATS score', () => {

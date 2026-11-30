@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module'
+import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { normalizeText } from './analysis'
 
@@ -18,11 +19,30 @@ export type ResumeExtractionErrorCode =
   | 'invalid_docx'
   | 'pdf_processing_failed'
 
+export type ResumeExtractionDiagnostics = {
+  stage: 'signature_validation' | 'pdfjs_initialization' | 'worker_resolution' | 'document_loading' | 'text_extraction' | 'text_validation' | 'docx_extraction' | 'complete'
+  pdfParserInitialized: boolean | null
+  workerResolved: boolean | null
+  pagesDetected: number | null
+  extractedTextLength: number
+  errorCategory: string | null
+}
+
 export class ResumeExtractionError extends Error {
-  constructor(readonly code: ResumeExtractionErrorCode) {
-    super(code)
+  constructor(
+    readonly code: ResumeExtractionErrorCode,
+    readonly diagnostics?: ResumeExtractionDiagnostics,
+    cause?: unknown,
+  ) {
+    super(code, cause === undefined ? undefined : { cause })
     this.name = 'ResumeExtractionError'
   }
+}
+
+export function getResumeExtractionErrorCategory(error: unknown) {
+  if (!(error instanceof Error)) return typeof error
+  const code = 'code' in error && typeof error.code === 'string' ? error.code : null
+  return (code ?? error.name ?? 'Error').slice(0, 80)
 }
 
 export function getSupportedResumeType(file: Pick<File, 'name' | 'type'>): SupportedResumeType | null {
@@ -65,45 +85,105 @@ export function assertReadableResumeText(text: string) {
   return normalized
 }
 
-export async function extractResumeText(type: SupportedResumeType, buffer: Buffer) {
-  if (!hasValidFileSignature(type, buffer)) throw new ResumeExtractionError('unsupported_format')
+export async function extractResumeText(
+  type: SupportedResumeType,
+  buffer: Buffer,
+  onDiagnostics?: (diagnostics: ResumeExtractionDiagnostics) => void,
+) {
+  const diagnostics: ResumeExtractionDiagnostics = {
+    stage: 'signature_validation',
+    pdfParserInitialized: type === 'application/pdf' ? false : null,
+    workerResolved: type === 'application/pdf' ? false : null,
+    pagesDetected: null,
+    extractedTextLength: 0,
+    errorCategory: null,
+  }
+  const reportDiagnostics = () => onDiagnostics?.({ ...diagnostics })
+
+  if (!hasValidFileSignature(type, buffer)) {
+    diagnostics.errorCategory = 'unsupported_format'
+    reportDiagnostics()
+    throw new ResumeExtractionError('unsupported_format', { ...diagnostics })
+  }
   if (type === 'application/pdf') {
-    const { getDocument, GlobalWorkerOptions } = await import('pdfjs-dist/legacy/build/pdf.mjs')
-    const requireFromProject = createRequire(`${process.cwd()}/package.json`)
-    GlobalWorkerOptions.workerSrc = pathToFileURL(
-      requireFromProject.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs'),
-    ).href
-    const loadingTask = getDocument({ data: new Uint8Array(buffer), isEvalSupported: false })
     try {
-      const document = await loadingTask.promise
-      const pages: string[] = []
-      for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
-        const page = await document.getPage(pageNumber)
-        const content = await page.getTextContent()
-        pages.push(content.items
-          .map((item) => 'str' in item ? `${item.str}${item.hasEOL ? '\n' : ' '}` : '')
-          .join('')
-          .trim())
+      diagnostics.stage = 'pdfjs_initialization'
+      reportDiagnostics()
+      const { getDocument, GlobalWorkerOptions } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+      diagnostics.pdfParserInitialized = true
+
+      diagnostics.stage = 'worker_resolution'
+      reportDiagnostics()
+      const requireFromProject = createRequire(`${process.cwd()}/package.json`)
+      const workerPath = requireFromProject.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs')
+      const packageRoot = path.resolve(path.dirname(workerPath), '../..')
+      GlobalWorkerOptions.workerSrc = pathToFileURL(workerPath).href
+      diagnostics.workerResolved = true
+
+      const loadingTask = getDocument({
+        data: new Uint8Array(buffer),
+        isEvalSupported: false,
+        cMapUrl: path.join(packageRoot, 'cmaps') + path.sep,
+        cMapPacked: true,
+        standardFontDataUrl: path.join(packageRoot, 'standard_fonts') + path.sep,
+      })
+      try {
+        diagnostics.stage = 'document_loading'
+        reportDiagnostics()
+        const document = await loadingTask.promise
+        diagnostics.pagesDetected = document.numPages
+        diagnostics.stage = 'text_extraction'
+        reportDiagnostics()
+        const pages: string[] = []
+        for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
+          const page = await document.getPage(pageNumber)
+          const content = await page.getTextContent()
+          pages.push(content.items
+            .map((item) => 'str' in item ? `${item.str}${item.hasEOL ? '\n' : ' '}` : '')
+            .join('')
+            .trim())
+        }
+        diagnostics.stage = 'text_validation'
+        const text = normalizeExtractedResumeText(pages.join('\n\n'))
+        diagnostics.extractedTextLength = text.length
+        reportDiagnostics()
+        if (text.length < 40) throw new ResumeExtractionError('no_selectable_text')
+        diagnostics.stage = 'complete'
+        diagnostics.errorCategory = null
+        reportDiagnostics()
+        return text
+      } finally {
+        await loadingTask.destroy()
       }
-      return assertReadableResumeText(pages.join('\n\n'))
     } catch (error) {
-      if (error instanceof ResumeExtractionError) throw error
       const errorName = error instanceof Error ? error.name : ''
-      if (errorName === 'PasswordException') throw new ResumeExtractionError('password_protected')
-      if (errorName === 'InvalidPDFException' || errorName === 'MissingPDFException') {
-        throw new ResumeExtractionError('invalid_pdf')
-      }
-      throw new ResumeExtractionError('pdf_processing_failed')
-    } finally {
-      await loadingTask.destroy()
+      const code: ResumeExtractionErrorCode = error instanceof ResumeExtractionError ? error.code
+        : errorName === 'PasswordException' ? 'password_protected'
+          : errorName === 'InvalidPDFException' || errorName === 'MissingPDFException' ? 'invalid_pdf'
+            : 'pdf_processing_failed'
+      diagnostics.errorCategory = error instanceof ResumeExtractionError ? error.code : getResumeExtractionErrorCategory(error)
+      reportDiagnostics()
+      throw new ResumeExtractionError(
+        code,
+        { ...diagnostics },
+        error instanceof ResumeExtractionError ? error.cause : error,
+      )
     }
   }
+  diagnostics.stage = 'docx_extraction'
+  reportDiagnostics()
   try {
     const mammoth = await import('mammoth')
-    return assertReadableResumeText((await mammoth.extractRawText({ buffer })).value)
+    const text = assertReadableResumeText((await mammoth.extractRawText({ buffer })).value)
+    diagnostics.extractedTextLength = text.length
+    diagnostics.stage = 'complete'
+    reportDiagnostics()
+    return text
   } catch (error) {
     if (error instanceof ResumeExtractionError) throw error
-    throw new ResumeExtractionError('invalid_docx')
+    diagnostics.errorCategory = getResumeExtractionErrorCategory(error)
+    reportDiagnostics()
+    throw new ResumeExtractionError('invalid_docx', { ...diagnostics }, error)
   }
 }
 

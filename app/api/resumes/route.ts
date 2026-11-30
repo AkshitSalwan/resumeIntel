@@ -3,7 +3,14 @@ import { randomUUID } from 'node:crypto'
 import { getAuthenticatedUser } from '@/lib/auth'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { pool } from '@/lib/db'
-import { extractResumeText, getSupportedResumeType, ResumeExtractionError, validateResumeFile } from '@/lib/resume-extraction'
+import {
+  extractResumeText,
+  getResumeExtractionErrorCategory,
+  getSupportedResumeType,
+  ResumeExtractionError,
+  validateResumeFile,
+  type ResumeExtractionDiagnostics,
+} from '@/lib/resume-extraction'
 
 export const runtime = 'nodejs'
 
@@ -40,16 +47,42 @@ export async function POST(request: Request) {
   const validation = validateResumeFile(file)
   if (!validation.ok) return NextResponse.json({ error: validation.error }, { status: 400 })
 
-  const buffer = Buffer.from(await file.arrayBuffer())
-  let extractedText: string
+  const diagnosticFilename = resumeType === 'application/pdf' ? '[redacted].pdf' : '[redacted].docx'
+  let buffer: Buffer
   try {
-    extractedText = await extractResumeText(resumeType, buffer)
+    buffer = Buffer.from(await file.arrayBuffer())
   } catch (error) {
-    console.error('Resume extraction failed', {
-      filename: file.name,
+    console.error('Resume file buffer creation failed', {
+      filename: diagnosticFilename,
       mimeType: file.type,
       size: file.size,
-      error,
+      stage: 'buffer_creation',
+      errorCategory: getResumeExtractionErrorCategory(error),
+    })
+    return NextResponse.json({ error: 'The uploaded file could not be read. Please try again.' }, { status: 422 })
+  }
+
+  let extractedText: string
+  let extractionDiagnostics: ResumeExtractionDiagnostics | undefined
+  try {
+    extractedText = await extractResumeText(resumeType, buffer, (diagnostics) => {
+      extractionDiagnostics = diagnostics
+    })
+    console.info('Resume extraction completed', {
+      filename: diagnosticFilename,
+      mimeType: file.type,
+      size: file.size,
+      ...extractionDiagnostics,
+    })
+  } catch (error) {
+    console.error('Resume extraction failed', {
+      filename: diagnosticFilename,
+      mimeType: file.type,
+      size: file.size,
+      ...(error instanceof ResumeExtractionError ? error.diagnostics : extractionDiagnostics),
+      errorCategory: error instanceof ResumeExtractionError
+        ? error.diagnostics?.errorCategory ?? error.code
+        : getResumeExtractionErrorCategory(error),
     })
     const failure = error instanceof ResumeExtractionError ? error.code : null
     let message: string
@@ -86,7 +119,7 @@ export async function POST(request: Request) {
   const supabase = await createSupabaseServerClient()
   const storageResult = await supabase.storage.from('resumes').upload(storagePath, buffer, { contentType: resumeType, upsert: false })
   if (storageResult.error) {
-    console.error('Resume storage persistence failed', { filename: file.name, error: storageResult.error })
+    console.error('Resume storage persistence failed', { filename: diagnosticFilename, error: storageResult.error })
     return NextResponse.json({ error: 'The resume could not be stored securely. Please try again.' }, { status: 503 })
   }
 
@@ -99,7 +132,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ resume: result.rows[0] }, { status: 201 })
   } catch (error) {
     await supabase.storage.from('resumes').remove([storagePath]).catch((cleanupError) => console.error('Resume storage cleanup failed', cleanupError))
-    console.error('Resume persistence failed', { filename: file.name, error })
+    console.error('Resume persistence failed', { filename: diagnosticFilename, error })
     return NextResponse.json({ error: 'The resume was extracted but could not be saved. Please try again.' }, { status: 503 })
   }
 }

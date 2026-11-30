@@ -107,6 +107,14 @@ describe('Future Skills precomputed historical data', () => {
 })
 
 describe('resume personalization', () => {
+  it('recognizes canonical mentions across the current recommendation taxonomy', async () => {
+    const { skills } = await readFutureSkillsArtifacts()
+    const resumeText = skills.map((skill) => skill.skillName).join('\n')
+    const personalizedSkills = buildPersonalizedSkills(resumeText, skills)
+
+    expect(personalizedSkills.every((skill) => skill.resumeSignal === 'mentioned')).toBe(true)
+  })
+
   it('only marks exact supported resume mentions and explicit saved-analysis gaps', () => {
     const result = buildPersonalizedSkills(
       'Built Python services. I have studied TypeScript.',

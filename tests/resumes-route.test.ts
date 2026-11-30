@@ -81,6 +81,33 @@ describe('resume upload route extraction', () => {
     expect(mocks.query).not.toHaveBeenCalled()
   })
 
+  it('logs extraction diagnostics without exposing the uploaded filename', async () => {
+    const pdf = await createPdf('', true)
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const response = await POST(uploadRequest(new File(
+        [new Uint8Array(pdf)],
+        'private-candidate-name.pdf',
+        { type: 'application/pdf' },
+      )))
+      expect(response.status).toBe(422)
+      expect(log).toHaveBeenCalledWith('Resume extraction failed', expect.objectContaining({
+        filename: '[redacted].pdf',
+        mimeType: 'application/pdf',
+        size: pdf.length,
+        stage: 'text_validation',
+        pdfParserInitialized: true,
+        workerResolved: true,
+        pagesDetected: 1,
+        extractedTextLength: 0,
+        errorCategory: 'no_selectable_text',
+      }))
+      expect(JSON.stringify(log.mock.calls)).not.toContain('private-candidate-name')
+    } finally {
+      log.mockRestore()
+    }
+  })
+
   it('returns clear errors for empty and password-protected PDFs', async () => {
     const emptyResponse = await POST(uploadRequest(new File([], 'empty.pdf', { type: 'application/pdf' })))
     expect(emptyResponse.status).toBe(400)

@@ -65,6 +65,35 @@ export const aliases: Record<string, string[]> = {
   sql: ['sql'],
   aws: ['aws', 'amazon web services'],
   kubernetes: ['kubernetes', 'k8s'],
+  'artificial-intelligence': ['artificial intelligence', 'AI'],
+  go: ['Go', 'golang'],
+  'large-language-models': ['large language models', 'large language model', 'LLM', 'LLMs'],
+  azure: ['azure'],
+  'application-security': ['application security', 'appsec'],
+  'big-data': ['big data'],
+  'cloud-security': ['cloud security'],
+  'computer-vision': ['computer vision'],
+  'data-warehousing': ['data warehousing', 'data warehouse'],
+  docker: ['docker'],
+  etl: ['ETL', 'extract-transform-load', 'extract transform load'],
+  hadoop: ['hadoop'],
+  'machine-learning': ['machine learning', 'ML'],
+  'network-security': ['network security'],
+  'penetration-testing': ['penetration testing', 'pentesting', 'pen testing'],
+  'retrieval-augmented-generation': ['retrieval-augmented generation', 'retrieval augmented generation', 'RAG'],
+  rust: ['rust'],
+  'ai-agents': ['AI agents', 'AI agent'],
+  'data-pipelines': ['data pipelines', 'data pipeline'],
+  'generative-ai': ['generative AI', 'generative artificial intelligence'],
+  cpp: ['C++', 'C plus plus'],
+  terraform: ['terraform'],
+  'ci-cd': ['CI/CD', 'continuous integration', 'continuous delivery', 'continuous deployment'],
+  'deep-learning': ['deep learning'],
+  'distributed-systems': ['distributed systems', 'distributed system'],
+  'google-cloud': ['Google Cloud', 'GCP'],
+  java: ['java'],
+  'apache-spark': ['Apache Spark'],
+  'apache-kafka': ['Apache Kafka', 'Kafka'],
 }
 
 const categoryBySkill: Record<string, RequirementCategory> = {
@@ -104,7 +133,7 @@ function escapeRegExp(value: string) {
 
 function termPattern(term: string) {
   const prefix = term.length <= 2 ? '(?<![A-Za-z0-9.])' : '(?<![A-Za-z0-9])'
-  return new RegExp(`${prefix}${escapeRegExp(term)}(?![A-Za-z0-9])`, 'i')
+  return new RegExp(`${prefix}${escapeRegExp(term)}(?![A-Za-z0-9])`, term === 'Go' ? '' : 'i')
 }
 
 function splitLines(text: string) {
